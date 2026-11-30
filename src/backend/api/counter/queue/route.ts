@@ -19,16 +19,31 @@ export async function GET(request: Request) {
       items_json: unknown;
       total_inr: number;
       reward_applied_inr: number;
+      adjusted_note: string | null;
       status: string;
       payment_mode: string | null;
       expires_at: Date;
       created_at: Date;
+      approved_at: Date | null;
+      voided_at: Date | null;
     }>(
-      `SELECT id, customer_id, token_code, items_json, total_inr, reward_applied_inr, status,
-              payment_mode, expires_at, created_at
+      `SELECT id, customer_id, token_code, items_json, total_inr, reward_applied_inr,
+              adjusted_note, status,
+              payment_mode, expires_at, created_at, approved_at, voided_at
        FROM public.orders
-       WHERE shop_id = $1 AND status IN ('PENDING_COUNTER_PAY', 'EXPIRED') AND expires_at >= $2
-       ORDER BY created_at LIMIT 100`,
+       WHERE shop_id = $1 AND (
+         (status IN ('PENDING_COUNTER_PAY', 'EXPIRED') AND expires_at >= $2)
+         OR (
+           (
+             (status = 'APPROVED_PAID' AND approved_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
+             OR (status = 'REJECTED' AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
+             OR (status = 'VOIDED' AND voided_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
+           )
+         )
+       )
+       ORDER BY CASE WHEN status IN ('PENDING_COUNTER_PAY', 'EXPIRED') THEN 0 ELSE 1 END,
+                created_at DESC
+       LIMIT 200`,
       [auth.staff.shop_id, reviveCutoff]
     );
     const customerIds = [...new Set(orders.flatMap((order) => order.customer_id ? [order.customer_id] : []))];
@@ -40,21 +55,19 @@ export async function GET(request: Request) {
       : { rows: [] };
 
     const customerById = new Map(customers.map((customer) => [customer.id, customer]));
-    const queue = orders
-      .filter((order) =>
-        order.status === 'PENDING_COUNTER_PAY'
-          ? order.expires_at.getTime() > now.getTime()
-          : order.expires_at.getTime() <= now.getTime()
-      )
-      .map((order) => ({
+    const queue = orders.map((order) => ({
         id: order.id,
         tokenCode: order.token_code,
         items: order.items_json,
         totalInr: order.total_inr,
         rewardAppliedInr: order.reward_applied_inr,
-        status: order.status,
+        adjustedNote: order.adjusted_note,
+        status: order.status === 'PENDING_COUNTER_PAY' && order.expires_at.getTime() <= now.getTime()
+          ? 'EXPIRED'
+          : order.status,
         paymentMode: order.payment_mode,
         expiresAt: order.expires_at,
+        approvedAt: order.approved_at,
         createdAt: order.created_at,
         phoneLast4: customerById.get(order.customer_id ?? '')?.phone_e164.slice(-4) ?? null,
       }));

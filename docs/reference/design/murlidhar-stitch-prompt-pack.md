@@ -105,12 +105,12 @@ Use only these values in mock-ups so every total is correct against the real men
 
 | Token | Items | Total | Notes |
 | --- | --- | --- | --- |
-| #M-104 | Indori Poha ×2 (₹50), Jalebi 100g (₹40), Butter Milk (₹30) | ₹120 | Earns a stamp |
+| #M-104 | Indori Poha ×2 (₹50), Jalebi (100g) (₹40), Butter Milk (₹30) | ₹120 | Earns a stamp |
 | #M-105 | Dal Kachori (₹25), Samosa (₹25) | ₹50 | Under ₹100: nudge "Add Lassi ₹50 to earn a stamp" |
 | #M-106 | Veg Thali (₹120), Lassi (₹50) | ₹170 | Reward applied: pays ₹120, still earns a stamp |
-| #M-107 | Paneer Butter Masala (₹250), Aaloo Paratha ×2 (₹160), Jeera Rice (₹110) | ₹520 | Large order |
+| #M-107 | Paneer Butter Masala (₹250), Aloo Paratha ×2 (₹160), Jeera Rice (₹110) | ₹520 | Large order |
 | #M-108 | Poori Bhaji Thali (₹150) | ₹150 | Expired 12 minutes ago, shown under "Recently expired" |
-| #M-109 | Tarri Poha (₹35), Dahi Kachori (₹50) | ₹85 | Nudge "Add Butter Milk ₹30 to earn a stamp" (makes ₹115) |
+| #M-109 | Tarri Poha (Poha + Tarri, ₹35), Dahi Kachori (₹50) | ₹85 | Nudge "Add Butter Milk ₹30 to earn a stamp" (makes ₹115) |
 
 Masked phones for mock-ups: `•••• 7821`, `•••• 3390`, `•••• 0462`, `•••• 5518`, `•••• 9034`, `•••• 2176`. Never use the shop's number as a customer's.
 
@@ -130,9 +130,9 @@ Screen: C1 Menu & cart, route "/". Device: mobile 390px. Customer-facing.
 Layout top to bottom:
 1. Sticky top bar in terracotta #C2410C, white text: "Murlidhar Taste Of Indore" (Space Grotesk 18px bold) with the tagline "Shuddh Bhi.. Swaad Bhi.." under it in 13px. Right side: a round phone icon button labelled "Call" that dials +91 95618 45472.
 2. A small time banner under the header: "Breakfast is on — Poha, Samosa & Kachori" (shown 7:00–11:30 AM). Light terracotta tint #FFF7ED, terracotta text.
-3. Horizontally scrollable category pills: Breakfast (active, filled terracotta), Thalis, Rice & Combos, Dal, Veg, Punjabi & Breads, Desserts & Drinks. Pills are 40px high.
-4. Section heading "Pune's Favourites (Breakfast)". Menu rows: item name in Inter 15px, price in Space Grotesk 16px on the right, a −/qty/+ stepper (48px tap targets). Show: Indori Poha ₹25 (qty 2), Tarri Poha ₹35, Samosa ₹25, Dahi Samosa ₹50, Tarri Samosa ₹35, Dal Kachori ₹25, Aaloo Kachori ₹25, Pyaaz Kachori ₹25, Dahi Kachori ₹50, Tarri Kachori ₹35. Each row has a 44px neutral placeholder tile with the item's first letter (no food photos).
-5. Next section "Desserts & Beverages": Butter Milk ₹30 (qty 1), Lassi ₹50, Jalebi 100g ₹40 (qty 1).
+3. Horizontally scrollable category pills: Breakfast (active, filled terracotta), Thalis, Rice & Comfort Combos, Dal, Veg, Punjabi Specials, Indian Breads, Desserts & Beverages. Pills are 40px high.
+4. Section heading "Pune's Favourites (Breakfast)". Menu rows: item name in Inter 15px, price in Space Grotesk 16px on the right, a −/qty/+ stepper (48px tap targets). Show: Indori Poha ₹25 (qty 2), Tarri Poha (Poha + Tarri) ₹35, Samosa ₹25, Dahi Samosa ₹50, Tarri Samosa ₹35, Dal Kachori ₹25, Aaloo Kachori ₹25, Pyaz Kachori ₹25, Dahi Kachori ₹50, Tarri Kachori ₹35. Each row uses its menu food photo.
+5. Next section "Desserts & Beverages": Butter Milk ₹30 (qty 1), Lassi ₹50, Jalebi (100g) ₹40 (qty 1).
 6. Sticky bottom cart bar (white, top border): left "4 items · ₹120" in Space Grotesk; under it a thin progress bar at 100% in terracotta and the text "Qualifies for +1 stamp". Right: cobalt button "View order" (48px).
 
 Do not add search-by-voice, ratings, delivery, login or online payment. Light mode only.
@@ -151,7 +151,7 @@ Screen: C2 Order sheet. A bottom sheet (drawer) over the C1 menu. Device: mobile
 
 Content:
 1. Handle bar, title "Your order".
-2. Item list with steppers: Indori Poha ×2 ₹50, Jalebi 100g ×1 ₹40, Butter Milk ×1 ₹30. Divider. "Total ₹120" in Space Grotesk 22px bold.
+2. Item list with steppers: Indori Poha ×2 ₹50, Jalebi (100g) ×1 ₹40, Butter Milk ×1 ₹30. Divider. "Total ₹120" in Space Grotesk 22px bold.
 3. Green-tinted line: "This order earns 1 stamp when paid at the counter."
 4. Form: "Mobile number" input with a fixed "+91" prefix, 16px text, numeric keypad hint. Under it a 13px helper: "Your stamps are saved to this number."
 5. Optional "Name (for the counter)" input.
@@ -174,7 +174,7 @@ Layout:
 2. Hero card centred: label "Your token", then "#M-104" in JetBrains Mono 56px. Under it a 200×200 QR code in a white square with a 1px border. Caption: "Show this at the counter".
 3. Countdown: a circular progress ring around "24:12" (Space Grotesk, tabular), ring in cobalt, with "Valid till 9:14 AM" under it.
 4. Instruction card in cobalt tint #EFF6FF: "Pay ₹120 by Cash or Counter UPI at the counter. The cashier will approve it here."
-5. Itemised list: Indori Poha ×2 ₹50, Jalebi 100g ×1 ₹40, Butter Milk ×1 ₹30, Total ₹120.
+5. Itemised list: Indori Poha ×2 ₹50, Jalebi (100g) ×1 ₹40, Butter Milk ×1 ₹30, Total ₹120.
 6. Muted line: "Stamps: 3 of 5 · this order earns 1 more."
 7. Footer: "Keep this page open. It updates automatically."
 
@@ -274,7 +274,7 @@ Variants:
 ```text
 Screen: S3 Adjust items, a right-side sheet over S2 for token #M-104. Device: tablet landscape.
 
-Header "Adjust #M-104". Current items with −/+ steppers: Indori Poha ×2 ₹50, Jalebi 100g ×1 ₹40, Butter Milk ×1 ₹30. A search field "Add item" with quick chips for common add-ons: "Butter Milk ₹30", "Lassi ₹50", "Jalebi 100g ₹40", "Samosa ₹25".
+Header "Adjust #M-104". Current items with −/+ steppers: Indori Poha ×2 ₹50, Jalebi (100g) ×1 ₹40, Butter Milk ×1 ₹30. A search field "Add item" with quick chips for common add-ons: "Butter Milk ₹30", "Lassi ₹50", "Jalebi (100g) ₹40", "Samosa ₹25".
 Footer: "Was ₹120 → Now ₹150" (show the change in Space Grotesk), and a cobalt button "Save changes". Small muted note: "The customer's screen updates. Lowering a bill is flagged in the closeout."
 Prices come only from the menu; no free-text price field.
 ```
@@ -359,19 +359,21 @@ Table: Name, Role (Cashier / Owner), Status (Active / Locked), Last approval. Ac
 
 Prices in ₹. Category names as the customer sees them.
 
-**Breakfast (Pune's Favourites)**, shown 07:00–11:30: Indori Poha 25 · Tarri Poha 35 · Samosa 25 · Dahi Samosa 50 · Tarri Samosa 35 · Dal Kachori 25 · Aaloo Kachori 25 · Pyaaz Kachori 25 · Dahi Kachori 50 · Tarri Kachori 35
+**Breakfast (Pune's Favourites)**, shown 07:00–11:30: Indori Poha 25 · Tarri Poha (Poha + Tarri) 35 · Samosa 25 · Dahi Samosa 50 · Tarri Samosa 35 · Dal Kachori 25 · Aaloo Kachori 25 · Pyaz Kachori 25 · Dahi Kachori 50 · Tarri Kachori 35
 
 **Thalis (Thalis & Platters):** Veg Thali 120 · Poori Bhaji Thali 150 · Special Thali 170 · Dal Bati Thali 220 · Dal Bafla Thali 250
 
-**Rice & Combos:** Poori Bhaji 80 · Jeera Rice 110 · Chole Bhature 120 · Kadhi Khichdi 140 · Veg Fried Rice 140 · Veg Biryani 160
+**Rice & Comfort Combos:** Poori Bhaji 80 · Jeera Rice 110 · Chole Bhature 120 · Kadhi Khichdi 140 · Veg Fried Rice 140 · Veg Biryani 160
 
 **Dal (Dal Specials):** Dal Fry 130 · Jeera Dal Fry 140 · Dal Tadka 140 · Butter Dal Fry 150 · Dal Kolhapuri 150 · Jeera Dal Tadka 150 · Ghee Dal Fry 160 · Dal Punjabi Tadka 160
 
 **Veg (Veg Specials):** Aloo Jeera 120 · Shev Bhaji 130 · Bhindi Fry 140 · Aloo Gobi 150 · Aloo Matar 150 · Bhindi Kurkuri 160 · Chana Masala 160 · Shev Doodh 160 · Green Peas Masala 170 · Mix Veg 180 · Veg Kolhapuri 190
 
-**Punjabi & Breads (Punjabi Specials + Indian Breads):** Matar Paneer 200 · Palak Paneer 220 · Kadhai Paneer 240 · Kaju Curry 240 · Kaju Masala 250 · Paneer Bhurji 250 · Paneer Butter Masala 250 · Paneer Kolhapuri 250 · Kaju Paneer Masala 260 · Shahi Paneer Masala 260 · Pyaaz Paratha 70 · Sev Paratha 70 · Aaloo Paratha 80 · Paneer Paratha 100
+**Punjabi Specials:** Matar Paneer 200 · Palak Paneer 220 · Kadhai Paneer 240 · Kaju Curry 240 · Kaju Masala 250 · Paneer Bhurji 250 · Paneer Butter Masala 250 · Paneer Kolhapuri 250 · Kaju Paneer Masala 260 · Shahi Paneer Masala 260
 
-**Desserts & Drinks:** Butter Milk 30 · Lassi 50 · Jalebi 100g 40
+**Indian Breads:** Pyaaz Paratha 70 · Sev Paratha 70 · Aloo Paratha 80 · Paneer Paratha 100
+
+**Desserts & Beverages:** Butter Milk 30 · Lassi 50 · Jalebi (100g) 40
 
 Open question for the owner: are breakfast items still orderable after 11:30 AM? The prompts keep them tappable but not highlighted.
 

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   Phone,
   Search,
-  CheckCircle2,
   Award,
   Clock,
   Minus,
@@ -21,15 +20,21 @@ import { OrderSheet } from '@/frontend/features/customer/OrderSheet';
 import { MenuItemImage } from '@/frontend/features/customer/MenuItemImage';
 
 export default function CustomerMenuPage() {
-  const { menuItems, cart, addToCart, removeFromCart, customerStamps } = useMurlidhar();
+  const { menuItems, cart, addToCart, removeFromCart } = useMurlidhar();
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<'ALL' | 'UNDER_50' | MenuCategory>('ALL');
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
 
   // Time-of-day awareness (07:00 - 11:30 IST = Breakfast)
   const isBreakfastHours = useMemo(() => {
-    const hour = new Date().getHours();
-    const minute = new Date().getMinutes();
+    const timeParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date());
+    const hour = Number(timeParts.find((part) => part.type === 'hour')?.value);
+    const minute = Number(timeParts.find((part) => part.type === 'minute')?.value);
     const mins = hour * 60 + minute;
     return mins >= 7 * 60 && mins < 11 * 60 + 30;
   }, []);
@@ -56,11 +61,12 @@ export default function CustomerMenuPage() {
     if (isBreakfastHours) return MENU_CATEGORIES;
     return [
       'Thalis & Platters',
-      'Rice & Combos',
+      'Rice & Comfort Combos',
+      'Desserts & Beverages',
       'Dal Specials',
       'Veg Specials',
-      'Punjabi & Breads',
-      'Desserts & Drinks',
+      'Punjabi Specials',
+      'Indian Breads',
       "Pune's Favourites",
     ] as MenuCategory[];
   }, [isBreakfastHours]);
@@ -88,10 +94,6 @@ export default function CustomerMenuPage() {
     return { cartCount: count, cartTotal: total };
   }, [cart, menuItems]);
 
-  const stampPct = Math.min(100, Math.round((cartTotal / SHOP_INFO.minStampInr) * 100));
-  const qualifiesForStamp = cartTotal >= SHOP_INFO.minStampInr;
-  const gapToStamp = Math.max(0, SHOP_INFO.minStampInr - cartTotal);
-
   return (
     <div className="min-h-screen max-w-md mx-auto bg-surface-2 flex flex-col relative pb-36">
       {/* Sticky Top Bar */}
@@ -113,11 +115,11 @@ export default function CustomerMenuPage() {
         <div className="flex items-center gap-xs shrink-0">
           <Link
             href="/card"
-            aria-label={`My stamp card: ${customerStamps} of 5 stamps`}
+            aria-label="Loyalty card information"
             className="inline-flex items-center gap-xs min-h-tap px-sm rounded-full bg-surface text-brand-strong font-label text-label"
           >
             <Award className="w-4 h-4" />
-            <span>{customerStamps}/5</span>
+            <span>Loyalty</span>
           </Link>
           <a
             href={SHOP_INFO.phoneHref}
@@ -339,37 +341,9 @@ export default function CustomerMenuPage() {
                   {cartCount} {cartCount === 1 ? 'item' : 'items'} · ₹{cartTotal}
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-surface-2 rounded-full overflow-hidden my-xs border border-hairline">
-                <div
-                  className="h-full bg-brand rounded-full transition-all duration-state-change"
-                  style={{ width: `${stampPct}%` }}
-                />
-              </div>
-              <div className="flex items-center gap-xs">
-                {qualifiesForStamp ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
-                    <span className="font-label text-label text-brand-strong">
-                      Qualifies for +1 stamp
-                    </span>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-sm flex-wrap">
-                    <span className="font-label text-label text-muted">
-                      Add ₹{gapToStamp} more to earn a stamp
-                    </span>
-                    {gapToStamp <= 50 && (
-                      <button
-                        type="button"
-                        onClick={() => addToCart(gapToStamp <= 30 ? 'butter-milk' : 'lassi')}
-                        className="px-sm py-0.5 rounded-full bg-brand-tint text-brand-strong border border-brand/30 font-label text-[12px]"
-                      >
-                        + {gapToStamp <= 30 ? 'Butter Milk ₹30' : 'Lassi ₹50'}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              <p className="font-label text-label text-muted mt-xs">
+                Ask the cashier about loyalty enrollment in person.
+              </p>
             </div>
 
             <button

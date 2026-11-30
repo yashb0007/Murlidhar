@@ -35,9 +35,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Staff login rate limiting is not configured.' }, { status: 503 });
   }
 
-  const clientIp = request.headers.get('x-real-ip')
-    ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    ?? 'unknown';
+  const clientIp = request.headers.get('x-real-ip')?.trim() || 'unknown';
   const pinMaterial = createHmac('sha256', pepper).update(parsed.data.pin).digest('hex');
   const ipHash = createHmac('sha256', rateLimitPepper).update(clientIp).digest('hex');
   const sessionToken = randomBytes(32).toString('base64url');

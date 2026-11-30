@@ -26,6 +26,13 @@ export async function GET(request: Request) {
   }
 
   try {
+    await query(
+      `UPDATE public.whatsapp_campaigns
+       SET status = 'failed', failure_reason = 'Recovered stale queued campaign'
+       WHERE shop_id = (SELECT id FROM public.shops WHERE slug = $1)
+         AND status = 'queued' AND created_at < now() - interval '2 hours'`,
+      ['murlidhar']
+    );
     const { rows: recipients } = await query<CampaignRecipient>(
       'SELECT * FROM public.claim_winback_candidates($1, $2, $3)',
       ['murlidhar', templateName, 25]
@@ -90,11 +97,15 @@ export async function GET(request: Request) {
       } catch (error) {
         const message = error instanceof Error ? error.message : 'WhatsApp send failed.';
         console.error('WhatsApp campaign send failed:', message);
-        await query(
-          `UPDATE public.whatsapp_campaigns
-           SET status = 'failed', failure_reason = $2 WHERE id = $1`,
-          [recipient.campaign_id, message.slice(0, 500)]
-        );
+        try {
+          await query(
+            `UPDATE public.whatsapp_campaigns
+             SET status = 'failed', failure_reason = $2 WHERE id = $1`,
+            [recipient.campaign_id, message.slice(0, 500)]
+          );
+        } catch (statusError) {
+          console.error('Unable to mark WhatsApp campaign failed:', statusError);
+        }
         failedCount += 1;
       }
     }

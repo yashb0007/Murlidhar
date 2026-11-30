@@ -3,11 +3,12 @@ export type MealWindow = 'breakfast' | 'main_course' | 'all_day';
 export type MenuCategory =
   | "Pune's Favourites"
   | 'Thalis & Platters'
-  | 'Rice & Combos'
+  | 'Rice & Comfort Combos'
   | 'Dal Specials'
   | 'Veg Specials'
-  | 'Punjabi & Breads'
-  | 'Desserts & Drinks';
+  | 'Punjabi Specials'
+  | 'Indian Breads'
+  | 'Desserts & Beverages';
 
 export interface MenuItem {
   id: string;
@@ -39,10 +40,7 @@ export interface OrderItem {
 export interface OrderToken {
   id: string; // UUIDv4
   tokenCode: string; // e.g. #M-104
-  customerPhone?: string;
   phoneLast4?: string | null;
-  customerName?: string;
-  optInWhatsapp: boolean;
   items: OrderItem[];
   totalInr: number;
   rewardAppliedInr?: number;
@@ -76,12 +74,4 @@ export interface AuditEvent {
   amountDeltaInr: number;
   detail: string;
   voided?: boolean;
-}
-
-export interface StampVisit {
-  id: string;
-  label: string;
-  amountInr: number;
-  stampDelta: 1 | 0 | -5;
-  note: string;
 }

@@ -10,7 +10,6 @@ import {
   XCircle,
   AlertTriangle,
   Info,
-  Award,
 } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { SHOP_INFO } from '@/shared/menu-data';
@@ -18,20 +17,24 @@ import { OrderToken } from '@/shared/types';
 
 export default function TokenPage() {
   const params = useParams<{ uuid: string }>();
-  const { loadToken, customerStamps } = useMurlidhar();
+  const { loadToken } = useMurlidhar();
   const [token, setToken] = useState<OrderToken | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    void loadToken(params.uuid).then((value) => {
+    const refresh = async () => {
+      const value = await loadToken(params.uuid);
       if (!active) return;
-      setToken(value);
+      if (value) setToken(value);
       setLoading(false);
-    });
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 10000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [loadToken, params.uuid]);
 
@@ -60,8 +63,6 @@ export default function TokenPage() {
   const isExpired = token.status === 'EXPIRED';
   const isApproved = token.status === 'APPROVED_PAID';
   const isRejected = token.status === 'REJECTED' || token.status === 'VOIDED';
-
-  const qualifiesForStamp = token.totalInr >= SHOP_INFO.minStampInr;
 
   return (
     <div className="min-h-screen max-w-md mx-auto bg-surface-2 flex flex-col pb-xl">
@@ -100,19 +101,10 @@ export default function TokenPage() {
                   {token.totalInr - (token.rewardAppliedInr || 0)}
                 </p>
                 <p className="font-body text-body-sm">
-                  {qualifiesForStamp
-                    ? `+1 stamp — ${customerStamps} of 5`
-                    : 'Visit counted. Bills of ₹100+ earn a stamp.'}
+                  Stamp eligibility is confirmed by the cashier after payment.
                 </p>
               </div>
             </div>
-            <Link
-              href="/card"
-              className="w-full min-h-tap rounded-md bg-success text-surface font-label text-label inline-flex items-center justify-center gap-xs"
-            >
-              <Award className="w-4 h-4" />
-              <span>View my card</span>
-            </Link>
           </div>
         )}
 
@@ -200,15 +192,12 @@ export default function TokenPage() {
             <span className="font-h2 text-h2 text-ink tabular-nums">₹{token.totalInr}</span>
           </div>
           <p className="font-body text-body-sm text-muted pt-xs">
-            Stamps: {customerStamps} of 5 ·{' '}
-            {qualifiesForStamp
-              ? 'this order earns 1 more.'
-              : 'visits under ₹100 still count.'}
+            Ask the cashier about loyalty enrollment; this token does not reveal personal stamp history.
           </p>
         </section>
 
         <p className="font-body text-[13px] text-muted text-center">
-          Refresh this page to check for order updates.
+          Order status refreshes automatically.
         </p>
       </main>
     </div>

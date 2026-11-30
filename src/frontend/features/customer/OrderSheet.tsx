@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { X, CheckCircle2, Info, Minus, Plus } from 'lucide-react';
+import { X, Minus, Plus } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
-import { SHOP_INFO } from '@/shared/menu-data';
 import { TurnstileWidget } from '@/frontend/features/customer/TurnstileWidget';
 
 interface OrderSheetProps {
@@ -22,11 +20,11 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
       ? '9876543210'
       : ''
   );
-  const [name, setName] = useState('');
-  const [optInWa, setOptInWa] = useState(false); // Strictly UNCHECKED by default
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneError, setPhoneError] = useState('');
-  const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
+  const submissionLock = useRef(false);
 
   if (!open) return null;
 
@@ -34,15 +32,14 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
     .filter(([, qty]) => qty > 0)
     .map(([id, qty]) => {
       const item = menuItems.find((m) => m.id === id);
-      return item ? { ...item, qty } : null;
+      return item?.isAvailable ? { ...item, qty } : null;
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
   const totalInr = cartEntries.reduce((sum, i) => sum + i.priceInr * i.qty, 0);
-  const qualifiesForStamp = totalInr >= SHOP_INFO.minStampInr;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submissionLock.current) return;
     const digits = phone.replace(/\D/g, '');
     if (digits.length !== 10) {
       setPhoneError('Enter a 10-digit mobile number');
@@ -53,20 +50,21 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
       return;
     }
     setPhoneError('');
-    const token = await createToken({
-      phone: digits,
-      name,
-      optInWhatsapp: optInWa,
-      turnstileToken,
-    });
-    if (!token) return;
+    submissionLock.current = true;
+    setIsSubmitting(true);
     try {
-      sessionStorage.setItem('toi_last_order_token', token.id);
-    } catch (reason) {
-      console.error('Unable to keep the customer card session:', reason);
+      const token = await createToken({ phone: digits, turnstileToken });
+      if (!token) {
+        setTurnstileToken(null);
+        setTurnstileResetKey((current) => current + 1);
+        return;
+      }
+      onClose();
+      router.push(`/token/${token.id}`);
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
     }
-    onClose();
-    router.push(`/token/${token.id}`);
   };
 
   return (
@@ -147,23 +145,6 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
             </span>
           </div>
 
-          {/* Stamp qualification banner */}
-          {qualifiesForStamp ? (
-            <div className="rounded-md bg-success-tint border border-success/20 px-md py-sm flex items-center gap-sm text-success">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <span className="font-body text-body-sm font-medium">
-                This order earns 1 stamp when paid at the counter.
-              </span>
-            </div>
-          ) : (
-            <div className="rounded-md bg-brand-tint border border-brand/20 px-md py-sm flex items-center gap-sm text-brand-strong">
-              <Info className="w-5 h-5 shrink-0" />
-              <span className="font-body text-body-sm">
-                Add ₹{SHOP_INFO.minStampInr - totalInr} more to earn a stamp. Visits under ₹100 still count.
-              </span>
-            </div>
-          )}
-
           {/* Mobile number input */}
           <div className="flex flex-col gap-xs">
             <label htmlFor="customer-phone" className="font-label text-label text-ink">
@@ -195,74 +176,21 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
               <p className="font-label text-label text-danger">{phoneError}</p>
             ) : (
               <p className="font-body text-[13px] text-muted">
-                Your stamps are saved to this number.
+                For loyalty enrollment, share your number with the cashier in person.
               </p>
             )}
           </div>
 
-          {/* Optional name */}
-          <div className="flex flex-col gap-xs">
-            <label htmlFor="customer-name" className="font-label text-label text-ink">
-              Name (for the counter, optional)
-            </label>
-            <input
-              id="customer-name"
-              type="text"
-              placeholder="e.g. Aarav"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="min-h-tap rounded-md bg-surface border border-hairline px-md font-input text-input text-ink placeholder:text-subtle focus:border-action focus:ring-1 focus:ring-action focus:outline-none"
-            />
-          </div>
-
-          {/* WhatsApp opt-in — strictly UNCHECKED by default */}
-          <div className="flex flex-col gap-xs">
-            <label className="flex items-start gap-sm cursor-pointer min-h-tap py-xs">
-              <input
-                type="checkbox"
-                checked={optInWa}
-                onChange={(e) => setOptInWa(e.target.checked)}
-                className="mt-1 w-5 h-5 rounded-sm border-hairline text-action focus:ring-action"
-              />
-              <span className="font-body text-body-sm text-ink-2">
-                Send me offers on WhatsApp (about 1 a month). Stop anytime.
-              </span>
-            </label>
-            <div className="flex items-center gap-md pl-7">
-              <button
-                type="button"
-                onClick={() => setShowPrivacyInfo((v) => !v)}
-                className="font-label text-label text-action underline text-left"
-              >
-                How we use your number
-              </button>
-              <Link href="/privacy" className="font-label text-label text-muted underline">
-                Privacy page
-              </Link>
-            </div>
-            {showPrivacyInfo && (
-              <div className="ml-7 rounded-md bg-surface-2 border border-hairline p-sm text-[13px] text-ink-2 flex flex-col gap-xs">
-                <p>
-                  We use your mobile number to create your counter token and count your
-                  stamps.
-                </p>
-                <p>
-                  WhatsApp offers are completely optional and sent only if you tick the box above.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <TurnstileWidget onVerify={setTurnstileToken} />
+          <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
 
           {/* Submit */}
           <div className="flex flex-col gap-xs pb-sm">
             <button
               type="submit"
-              disabled={cartEntries.length === 0}
+              disabled={cartEntries.length === 0 || isSubmitting}
               className="w-full h-14 rounded-md bg-action text-surface font-h2 text-h2 inline-flex items-center justify-center hover:opacity-95 disabled:opacity-50"
             >
-              Get my token
+              {isSubmitting ? 'Creating token…' : 'Get my token'}
             </button>
             <p className="font-body text-[13px] text-muted text-center">
               You&apos;ll pay ₹{totalInr} by Cash or UPI at the counter. No online payment.

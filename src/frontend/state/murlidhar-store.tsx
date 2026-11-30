@@ -9,7 +9,6 @@ import {
   OrderToken,
   PaymentMode,
   StaffUser,
-  StampVisit,
 } from '@/shared/types';
 
 interface ApiMenuResponse {
@@ -25,12 +24,23 @@ interface ApiTokenResponse {
   status: OrderToken['status'];
   paymentMode?: PaymentMode;
   rejectReason?: string;
+  adjustedNote?: string | null;
   expiresAt: string;
   approvedAt?: string;
   createdAt: string;
-  customerStamps?: number;
-  customerVisits?: StampVisit[];
   phoneLast4?: string | null;
+}
+
+interface ApprovalResult {
+  stampDelta: number;
+  paidInr: number;
+  rewardAppliedInr: number;
+}
+
+interface RewardQuote {
+  discountInr: number;
+  toPayInr: number;
+  stampBalance: number;
 }
 
 interface MurlidharState {
@@ -39,9 +49,8 @@ interface MurlidharState {
   tokens: OrderToken[];
   staffUsers: StaffUser[];
   activeStaff: StaffUser | null;
+  staffSessionChecked: boolean;
   auditEvents: AuditEvent[];
-  customerStamps: number;
-  customerVisits: StampVisit[];
   error: string | null;
   clearError: () => void;
   addToCart: (menuItemId: string) => void;
@@ -50,8 +59,6 @@ interface MurlidharState {
   clearCart: () => void;
   createToken: (params: {
     phone: string;
-    name?: string;
-    optInWhatsapp: boolean;
     turnstileToken: string;
   }) => Promise<OrderToken | null>;
   loadToken: (id: string) => Promise<OrderToken | null>;
@@ -59,16 +66,17 @@ interface MurlidharState {
   loginWithPassword: (username: string, password: string) => Promise<{ ok: boolean; error?: string; staff?: StaffUser }>;
   logoutStaff: () => Promise<boolean>;
   refreshQueue: () => Promise<void>;
-  approveToken: (tokenId: string, mode: PaymentMode, applyReward?: boolean) => Promise<void>;
-  rejectToken: (tokenId: string, reason?: string) => Promise<void>;
+  quoteReward: (orderId: string) => Promise<RewardQuote | null>;
+  approveToken: (tokenId: string, mode: PaymentMode, applyReward?: boolean) => Promise<ApprovalResult | null>;
+  rejectToken: (tokenId: string, reason?: string) => Promise<boolean>;
   adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<void>;
-  reviveAndApproveToken: (tokenId: string, mode: PaymentMode) => Promise<void>;
+  reviveAndApproveToken: (tokenId: string, mode: PaymentMode) => Promise<ApprovalResult | null>;
   createWalkInOrder: (items: OrderItem[], mode: PaymentMode, phone?: string) => Promise<OrderToken | null>;
   voidAuditEvent: (auditId: string, reason: string) => Promise<void>;
   updateMenuItemPrice: (itemId: string, newPriceInr: number) => Promise<void>;
   updateMenuItemMealWindow: (itemId: string, mealWindow: MealWindow) => Promise<void>;
   toggleMenuItemAvailability: (itemId: string) => Promise<void>;
-  addMenuItem: (item: Omit<MenuItem, 'id'>) => Promise<void>;
+  addMenuItem: (item: Omit<MenuItem, 'id'>) => Promise<boolean>;
   resetStaffPin: (staffId: string, newPin: string) => Promise<void>;
   toggleStaffActive: (staffId: string) => Promise<void>;
 }
@@ -104,11 +112,10 @@ function toOrderToken(token: ApiTokenResponse): OrderToken {
     status: token.status,
     paymentMode: token.paymentMode,
     rejectReason: token.rejectReason,
+    adjustedNote: token.adjustedNote ?? undefined,
     expiresAt: token.expiresAt,
     approvedAt: token.approvedAt,
     createdAt: token.createdAt,
-    customerPhone: '',
-    optInWhatsapp: false,
   };
 }
 
@@ -129,12 +136,12 @@ function staffFromApi(value: {
 export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [tokens, setTokens] = useState<OrderToken[]>([]);
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
   const [activeStaff, setActiveStaff] = useState<StaffUser | null>(null);
+  const [staffSessionChecked, setStaffSessionChecked] = useState(false);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const [customerStamps, setCustomerStamps] = useState(0);
-  const [customerVisits, setCustomerVisits] = useState<StampVisit[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const reportError = useCallback((reason: unknown) => {
@@ -145,7 +152,11 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     const path = activeStaff?.role === 'OWNER' ? '/api/owner/menu' : '/api/menu?shop=murlidhar';
     const result = await apiRequest<ApiMenuResponse>(path);
     setMenuItems(result.items);
-  }, [activeStaff]);
+    const availableIds = new Set(result.items.filter((item) => item.isAvailable).map((item) => item.id));
+    setCart((previous) => Object.fromEntries(
+      Object.entries(previous).filter(([id, qty]) => qty > 0 && availableIds.has(id))
+    ));
+  }, [activeStaff?.role]);
 
   const refreshQueue = useCallback(async () => {
     if (!activeStaff) {
@@ -171,11 +182,27 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem(CART_STORAGE_KEY);
-      if (savedCart) setCart(JSON.parse(savedCart) as Record<string, number>);
+      if (savedCart) {
+        const parsed: unknown = JSON.parse(savedCart);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const validCart: Record<string, number> = {};
+          for (const [id, qty] of Object.entries(parsed)) {
+            if (typeof qty === 'number' && Number.isInteger(qty) && qty > 0) validCart[id] = qty;
+          }
+          setCart(validCart);
+        }
+      }
     } catch (reason) {
       reportError(reason);
     }
+    setCartHydrated(true);
+  }, [reportError]);
+
+  useEffect(() => {
     void refreshMenu().catch(reportError);
+  }, [refreshMenu, reportError]);
+
+  useEffect(() => {
     void apiRequest<{ staff: Parameters<typeof staffFromApi>[0] }>('/api/staff/session')
       .then(({ staff }) => setActiveStaff(staffFromApi(staff)))
       .catch((reason: unknown) => {
@@ -184,16 +211,18 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
             reportError(reason);
           }
         }
-      });
-  }, [refreshMenu, reportError]);
+      })
+      .finally(() => setStaffSessionChecked(true));
+  }, [reportError]);
 
   useEffect(() => {
+    if (!cartHydrated) return;
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
     } catch (reason) {
       reportError(reason);
     }
-  }, [cart, reportError]);
+  }, [cart, cartHydrated, reportError]);
 
   useEffect(() => {
     if (!activeStaff) return;
@@ -216,8 +245,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   const loadToken = useCallback(async (id: string) => {
     try {
       const result = await apiRequest<ApiTokenResponse>(`/api/tokens/${encodeURIComponent(id)}`);
-      setCustomerStamps(result.customerStamps ?? 0);
-      setCustomerVisits(result.customerVisits ?? []);
       return toOrderToken(result);
     } catch (reason) {
       reportError(reason);
@@ -227,25 +254,40 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
 
   const createToken: MurlidharState['createToken'] = async ({
     phone,
-    name,
-    optInWhatsapp,
     turnstileToken,
   }) => {
     try {
-      const result = await apiRequest<{ orderId: string }>('/api/tokens', {
+      const result = await apiRequest<{
+        orderId: string;
+        tokenCode: string;
+        totalInr: number;
+        expiresAt: string;
+      }>('/api/tokens', {
         method: 'POST',
         body: JSON.stringify({
           phone,
-          name,
-          optInWa: optInWhatsapp,
           items: Object.entries(cart)
             .filter(([, qty]) => qty > 0)
             .map(([menuItemId, qty]) => ({ menuItemId, qty })),
           turnstileToken,
         }),
       });
+      const items = Object.entries(cart)
+        .filter(([, qty]) => qty > 0)
+        .flatMap(([menuItemId, qty]) => {
+          const item = menuItems.find((candidate) => candidate.id === menuItemId);
+          return item ? [{ menuItemId, name: item.name, priceInr: item.priceInr, qty }] : [];
+        });
       setCart({});
-      return await loadToken(result.orderId);
+      return {
+        id: result.orderId,
+        tokenCode: result.tokenCode,
+        items,
+        totalInr: result.totalInr,
+        status: 'PENDING_COUNTER_PAY',
+        createdAt: new Date().toISOString(),
+        expiresAt: result.expiresAt,
+      };
     } catch (reason) {
       reportError(reason);
       return null;
@@ -260,6 +302,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       });
       const staff = staffFromApi(result.staff);
       setActiveStaff(staff);
+      setStaffSessionChecked(true);
       setError(null);
       return { ok: true, staff };
     } catch (reason) {
@@ -277,6 +320,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       });
       const staff = staffFromApi(result.staff);
       setActiveStaff(staff);
+      setStaffSessionChecked(true);
       setError(null);
       return { ok: true, staff };
     } catch (reason) {
@@ -304,21 +348,48 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     if (activeStaff?.role === 'OWNER') await refreshOwnerData();
   };
 
-  const approveToken = (tokenId: string, mode: PaymentMode, applyReward = false) => run(async () => {
-    await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/approve`, {
-      method: 'POST',
-      body: JSON.stringify({ paymentMode: mode, applyReward }),
-    });
-    await refreshAfterAction();
-  });
+  const quoteReward = async (orderId: string) => {
+    try {
+      return await apiRequest<RewardQuote>('/api/counter/rewards/quote', {
+        method: 'POST',
+        body: JSON.stringify({ orderId }),
+      });
+    } catch (reason) {
+      reportError(reason);
+      return null;
+    }
+  };
 
-  const rejectToken = (tokenId: string, reason = 'UNPAID') => run(async () => {
-    await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/reject`, {
-      method: 'POST',
-      body: JSON.stringify({ reason: reason === 'CANCELLED' ? 'CANCELLED' : 'UNPAID' }),
-    });
-    await refreshAfterAction();
-  });
+  const approveToken = async (tokenId: string, mode: PaymentMode, applyReward = false) => {
+    try {
+      const result = await apiRequest<ApprovalResult>(
+        `/api/counter/tokens/${encodeURIComponent(tokenId)}/approve`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ paymentMode: mode, applyReward }),
+        }
+      );
+      await refreshAfterAction().catch(reportError);
+      return result;
+    } catch (reason) {
+      reportError(reason);
+      return null;
+    }
+  };
+
+  const rejectToken = async (tokenId: string, reason = 'UNPAID') => {
+    try {
+      await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason === 'CANCELLED' ? 'CANCELLED' : 'UNPAID' }),
+      });
+      await refreshAfterAction().catch(reportError);
+      return true;
+    } catch (failure) {
+      reportError(failure);
+      return false;
+    }
+  };
 
   const adjustTokenItems = (tokenId: string, items: OrderItem[]) => run(async () => {
     await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/adjust`, {
@@ -328,13 +399,19 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     await refreshQueue();
   });
 
-  const reviveAndApproveToken = (tokenId: string, mode: PaymentMode) => run(async () => {
-    await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/revive`, {
-      method: 'POST',
-      body: JSON.stringify({ paymentMode: mode }),
-    });
-    await refreshAfterAction();
-  });
+  const reviveAndApproveToken = async (tokenId: string, mode: PaymentMode) => {
+    try {
+      const result = await apiRequest<ApprovalResult>(
+        `/api/counter/tokens/${encodeURIComponent(tokenId)}/revive`,
+        { method: 'POST', body: JSON.stringify({ paymentMode: mode }) }
+      );
+      await refreshAfterAction().catch(reportError);
+      return result;
+    } catch (reason) {
+      reportError(reason);
+      return null;
+    }
+  };
 
   const createWalkInOrder = async (items: OrderItem[], mode: PaymentMode, phone?: string) => {
     try {
@@ -355,8 +432,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       return {
         id: result.orderId,
         tokenCode: result.tokenCode,
-        customerPhone: '',
-        optInWhatsapp: false,
         items,
         totalInr: result.totalInr,
         status: 'APPROVED_PAID',
@@ -387,13 +462,19 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     return updateMenuItem(itemId, { isAvailable: !item.isAvailable });
   };
 
-  const addMenuItem = (item: Omit<MenuItem, 'id'>) => run(async () => {
-    await apiRequest('/api/owner/menu', {
-      method: 'POST',
-      body: JSON.stringify(item),
-    });
-    await refreshMenu();
-  });
+  const addMenuItem = async (item: Omit<MenuItem, 'id'>) => {
+    try {
+      await apiRequest('/api/owner/menu', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      });
+      await refreshMenu();
+      return true;
+    } catch (reason) {
+      reportError(reason);
+      return false;
+    }
+  };
 
   const staffAction = (staffId: string, action: string, pin?: string) =>
     run(async () => {
@@ -419,9 +500,8 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     tokens,
     staffUsers,
     activeStaff,
+    staffSessionChecked,
     auditEvents,
-    customerStamps,
-    customerVisits,
     error,
     clearError: () => setError(null),
     addToCart: (menuItemId) => setCart((previous) => ({
@@ -443,6 +523,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     clearCart: () => setCart({}),
     createToken,
     loadToken,
+    quoteReward,
     loginWithPin,
     loginWithPassword,
     logoutStaff,

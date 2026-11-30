@@ -9,10 +9,9 @@ import {
   ChevronUp,
   Minus,
   Plus,
-  CheckCircle2,
 } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
-import { MENU_CATEGORIES, SHOP_INFO } from '@/shared/menu-data';
+import { MENU_CATEGORIES } from '@/shared/menu-data';
 import { MenuCategory } from '@/shared/types';
 import { OrderSheet } from '@/frontend/features/customer/OrderSheet';
 import { MenuItemImage } from '@/frontend/features/customer/MenuItemImage';
@@ -56,9 +55,6 @@ export default function FullMenuBrowsePage() {
     setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
-  const stampPct = Math.min(100, Math.round((cartTotal / SHOP_INFO.minStampInr) * 100));
-  const qualifies = cartTotal >= SHOP_INFO.minStampInr;
-
   return (
     <div className="min-h-screen max-w-md mx-auto bg-surface-2 flex flex-col relative pb-28">
       {/* Header with Back Arrow & Search */}
@@ -85,7 +81,7 @@ export default function FullMenuBrowsePage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search all 57 dishes..."
+            placeholder={`Search all ${availableItems.length} dishes...`}
             className="w-full bg-transparent border-0 p-0 font-input text-input text-ink placeholder:text-subtle focus:outline-none"
           />
         </label>
@@ -195,26 +191,9 @@ export default function FullMenuBrowsePage() {
               <span className="font-price text-price text-ink tabular-nums">
                 {cartCount} {cartCount === 1 ? 'item' : 'items'} · ₹{cartTotal}
               </span>
-              <div className="w-full h-1.5 bg-surface-2 rounded-full overflow-hidden my-xs border border-hairline">
-                <div
-                  className="h-full bg-brand rounded-full"
-                  style={{ width: `${stampPct}%` }}
-                />
-              </div>
-              <div className="flex items-center gap-xs">
-                {qualifies ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
-                    <span className="font-label text-label text-brand-strong">
-                      Qualifies for +1 stamp
-                    </span>
-                  </>
-                ) : (
-                  <span className="font-label text-label text-muted">
-                    Add ₹{SHOP_INFO.minStampInr - cartTotal} more to earn a stamp
-                  </span>
-                )}
-              </div>
+              <p className="font-label text-label text-muted mt-xs">
+                Ask the cashier about loyalty enrollment in person.
+              </p>
             </div>
             <button
               type="button"

@@ -24,6 +24,7 @@ export default function OwnerMenuPage() {
   const [newPrice, setNewPrice] = useState('');
   const [newCategory, setNewCategory] = useState<MenuCategory>("Pune's Favourites");
   const [newMealWindow, setNewMealWindow] = useState<MealWindow>('breakfast');
+  const [addError, setAddError] = useState('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -40,11 +41,16 @@ export default function OwnerMenuPage() {
     setEditingItem(null);
   };
 
-  const handleAddItem = (e: React.FormEvent) => {
+  const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
     const p = Number(newPrice);
     if (!newName.trim() || p <= 0) return;
-    addMenuItem({
+    const normalizedName = newName.trim().toLowerCase();
+    if (menuItems.some((item) => item.name.trim().toLowerCase() === normalizedName)) {
+      setAddError('A menu item with this name already exists.');
+      return;
+    }
+    const added = await addMenuItem({
       name: newName.trim(),
       priceInr: p,
       category: newCategory,
@@ -52,9 +58,11 @@ export default function OwnerMenuPage() {
       description: 'Added by owner',
       isAvailable: true,
     });
+    if (!added) return;
     setNewName('');
     setNewPrice('');
     setNewMealWindow(newCategory === "Pune's Favourites" ? 'breakfast' : 'all_day');
+    setAddError('');
     setAddOpen(false);
   };
 
@@ -68,7 +76,7 @@ export default function OwnerMenuPage() {
             <Search className="w-5 h-5 text-muted" />
             <input
               type="search"
-              placeholder="Search 57 items..."
+              placeholder={`Search ${menuItems.length} items...`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full bg-transparent border-0 p-0 font-input text-input text-ink focus:outline-none"
@@ -76,7 +84,10 @@ export default function OwnerMenuPage() {
           </label>
           <button
             type="button"
-            onClick={() => setAddOpen(true)}
+            onClick={() => {
+              setAddError('');
+              setAddOpen(true);
+            }}
             className="min-h-tap px-md rounded-md bg-action text-surface font-label text-label inline-flex items-center gap-xs"
           >
             <Plus className="w-4 h-4" />
@@ -224,12 +235,20 @@ export default function OwnerMenuPage() {
             className="w-full max-w-sm bg-surface border border-hairline rounded-lg p-lg flex flex-col gap-md"
           >
             <h2 className="font-h2 text-h2 text-ink">Add menu item</h2>
+            {addError && (
+              <p className="text-danger font-body text-body-sm" role="alert">
+                {addError}
+              </p>
+            )}
             <input
               type="text"
               required
               placeholder="Dish name"
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              onChange={(e) => {
+                setNewName(e.target.value);
+                setAddError('');
+              }}
               className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-input text-input"
             />
             <input
@@ -273,7 +292,10 @@ export default function OwnerMenuPage() {
             <div className="flex justify-end gap-sm">
               <button
                 type="button"
-                onClick={() => setAddOpen(false)}
+                onClick={() => {
+                  setAddError('');
+                  setAddOpen(false);
+                }}
                 className="min-h-tap px-md rounded-md border border-hairline font-label text-label"
               >
                 Cancel

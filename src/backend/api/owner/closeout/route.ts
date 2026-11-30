@@ -23,8 +23,9 @@ export const dynamic = 'force-dynamic';
 
 function getIndiaDayBounds(date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const start = new Date(`${date}T00:00:00+05:30`);
-  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== date) return null;
+  const utcMidnight = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(utcMidnight.getTime()) || utcMidnight.toISOString().slice(0, 10) !== date) return null;
+  const start = new Date(utcMidnight.getTime() - (5 * 60 + 30) * 60 * 1000);
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   return { start: start.toISOString(), end: end.toISOString() };
 }
@@ -127,8 +128,13 @@ export async function GET(request: Request) {
                 ? 'Redeem reward'
               : event.action === 'ORDER_VOIDED'
                   ? 'Void approval'
-                  : event.action.includes('MENU')
+                  : event.action === 'ADD_MENU_ITEM'
+                    ? 'Menu item added'
+                    : event.action === 'UPDATE_MENU_ITEM'
+                      && payload.oldPriceInr !== payload.newPriceInr
                     ? 'Price change'
+                    : event.action === 'UPDATE_MENU_ITEM'
+                      ? 'Menu item settings changed'
                     : event.action;
       const oldTotal = typeof payload.oldTotalInr === 'number' ? payload.oldTotalInr : order?.total_inr ?? 0;
       const newTotal = typeof payload.newTotalInr === 'number' ? payload.newTotalInr : oldTotal;
@@ -149,6 +155,7 @@ export async function GET(request: Request) {
       return {
         id: event.id,
         timestamp: new Date(event.created_at).toLocaleTimeString('en-IN', {
+          timeZone: 'Asia/Kolkata',
           hour: 'numeric',
           minute: '2-digit',
           hour12: true,

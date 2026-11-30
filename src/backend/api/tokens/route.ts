@@ -36,9 +36,7 @@ export async function POST(request: Request) {
     const phone = normalizePhone(parsed.data.phone);
     if (!phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
 
-    const forwardedIp = request.headers.get('x-real-ip')
-      ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      ?? null;
+    const forwardedIp = request.headers.get('x-real-ip')?.trim() || null;
     const turnstile = await verifyTurnstile(parsed.data.turnstileToken, forwardedIp);
     if (!turnstile.configured) {
       return NextResponse.json({ error: 'Turnstile is not configured on the server.' }, { status: 503 });
@@ -57,8 +55,8 @@ export async function POST(request: Request) {
     const data = await callDatabaseFunction<unknown>('create_customer_order', [
       'murlidhar',
       phone,
-      parsed.data.name ?? null,
-      parsed.data.optInWa,
+      null,
+      false,
       parsed.data.items,
       ipHash,
     ]);

@@ -17,8 +17,6 @@ export const menuOrderItemsSchema = z
 
 export const createTokenSchema = z.object({
   phone: z.string().min(10).max(16),
-  name: z.string().max(100).optional(),
-  optInWa: z.boolean().default(false),
   items: menuOrderItemsSchema,
   turnstileToken: z.string().min(1),
 });

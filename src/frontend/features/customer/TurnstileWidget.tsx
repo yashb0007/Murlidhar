@@ -13,6 +13,7 @@ interface TurnstileWidgetApi {
     }
   ) => string;
   remove: (widgetId: string) => void;
+  reset: (widgetId?: string) => void;
 }
 
 declare global {
@@ -23,12 +24,14 @@ declare global {
 
 interface TurnstileWidgetProps {
   onVerify: (token: string | null) => void;
+  resetKey: number;
 }
 
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
-export function TurnstileWidget({ onVerify }: TurnstileWidgetProps) {
+export function TurnstileWidget({ onVerify, resetKey }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<string | undefined>(undefined);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -58,6 +61,7 @@ export function TurnstileWidget({ onVerify }: TurnstileWidgetProps) {
           setMessage('Security check failed. Please try again.');
         },
       });
+      widgetIdRef.current = widgetId;
     };
 
     if (window.turnstile) {
@@ -78,8 +82,17 @@ export function TurnstileWidget({ onVerify }: TurnstileWidgetProps) {
     return () => {
       cancelled = true;
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+      widgetIdRef.current = undefined;
     };
   }, [onVerify]);
+
+  useEffect(() => {
+    if (resetKey === 0) return;
+    onVerify(null);
+    if (window.turnstile && widgetIdRef.current) {
+      window.turnstile.reset(widgetIdRef.current);
+    }
+  }, [onVerify, resetKey]);
 
   return (
     <div className="flex flex-col gap-xs">

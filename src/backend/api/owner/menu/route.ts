@@ -10,14 +10,15 @@ const bodySchema = z.object({
   category: z.enum([
     "Pune's Favourites",
     'Thalis & Platters',
-    'Rice & Combos',
+    'Rice & Comfort Combos',
     'Dal Specials',
     'Veg Specials',
-    'Punjabi & Breads',
-    'Desserts & Drinks',
+    'Punjabi Specials',
+    'Indian Breads',
+    'Desserts & Beverages',
   ]),
   description: z.string().max(500).default(''),
-  priceInr: z.number().int().positive(),
+  priceInr: z.number().int().min(1).max(1_000_000),
   mealWindow: z.enum(['breakfast', 'main_course', 'all_day']),
 });
 
@@ -63,6 +64,19 @@ export async function POST(request: Request) {
   try {
     const auth = await requireStaff(request, ['OWNER']);
     if ('response' in auth) return auth.response;
+    const { rows: duplicates } = await query<{ id: string }>(
+      `SELECT id
+       FROM public.menu_items
+       WHERE shop_id = $1 AND lower(btrim(name)) = lower(btrim($2))
+       LIMIT 1`,
+      [auth.staff.shop_id, parsed.data.name]
+    );
+    if (duplicates.length > 0) {
+      return NextResponse.json(
+        { error: 'A menu item with this name already exists.' },
+        { status: 409 }
+      );
+    }
     const slug = parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'menu-item';
     const data = await callDatabaseFunction<unknown>('create_menu_item', [
       'murlidhar',
@@ -76,6 +90,29 @@ export async function POST(request: Request) {
     ]);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'message' in error &&
+      typeof error.message === 'string' &&
+      error.message.includes('DUPLICATE_MENU_ITEM')
+    ) {
+      return NextResponse.json(
+        { error: 'A menu item with this name already exists.' },
+        { status: 409 }
+      );
+    }
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      return NextResponse.json(
+        { error: 'A menu item with this name already exists.' },
+        { status: 409 }
+      );
+    }
     if (error && typeof error === 'object' && 'code' in error) return databaseErrorResponse(error);
     return serverErrorResponse(error);
   }

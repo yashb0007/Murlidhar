@@ -5,7 +5,7 @@ import { callDatabaseFunction } from '@/backend/server/postgres';
 import { requireStaff } from '@/backend/server/staff-auth';
 
 const bodySchema = z.object({
-  priceInr: z.number().int().positive().optional(),
+  priceInr: z.number().int().min(1).max(1_000_000).optional(),
   mealWindow: z.enum(['breakfast', 'main_course', 'all_day']).optional(),
   isAvailable: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0);
