@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Murlidhar Taste Of Indore — 5-Pass Hater-Hardened V3 Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian · 5-Pass Hardened Architecture · Answer-first hero · Sections: 5-Pass Audit -> State Machine -> Frontend -> Backend -> Database -> Architecture Diagram -> Sources · Space Grotesk + Inter + JetBrains Mono · Crisp White (#FFFFFF) + Cobalt/Crimson (#2563EB / #B91C1C) · 0px radius · Hero metric strip · 2 inline SVG diagrams · 3 open tables */
+:root {
+  --paper: #FFFFFF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #E2E8F0;
+  --accent: #2563EB;
+  --accent-text: #1E3A8A;
+  --accent-2: #B91C1C;
+  --accent-2-text: #7F1D1D;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  padding: 68px clamp(24px, 10.4vw, 112px) 92px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.col-full {
+  grid-column: 1 / -1;
+}
+
+.col-left {
+  grid-column: 1 / 5;
+}
+
+.col-right {
+  grid-column: 5 / -1;
+}
+
+.col-4 {
+  grid-column: span 4;
+}
+
+.col-6 {
+  grid-column: span 6;
+}
+
+@media (max-width: 900px) {
+  .col-left, .col-right, .col-4, .col-6 {
+    grid-column: 1 / -1;
+  }
+}
+
+.measure {
+  max-width: 68ch;
+}
+
+h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(34px, 3.8vw, 50px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  text-wrap: balance;
+  max-width: 26ch;
+}
+
+h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 16px;
+  text-wrap: balance;
+}
+
+h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+p {
+  color: var(--ink2);
+  margin-bottom: 16px;
+  max-width: 68ch;
+}
+
+p:last-child {
+  margin-bottom: 0;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  color: var(--ink);
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink2);
+  margin-top: 18px;
+  max-width: 66ch;
+}
+
+.verdict-lead {
+  font-size: 17px;
+  color: var(--ink);
+  font-weight: 500;
+  margin-top: 24px;
+  padding-left: 16px;
+  border-left: 3px solid var(--accent);
+  max-width: 66ch;
+}
+
+.sec {
+  margin-top: 68px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+
+.metric-strip {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 900px) {
+  .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .metric-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.metric-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.metric-num.warn {
+  color: var(--accent-2-text);
+}
+
+.metric-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--mute);
+  max-width: 28ch;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+  font-size: 15px;
+}
+
+th {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--mute);
+  padding: 12px 16px 12px 0;
+  border-bottom: 2px solid var(--ink);
+  white-space: nowrap;
+}
+
+td {
+  padding: 14px 16px 14px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+td strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+ul, ol {
+  margin-top: 12px;
+  padding-left: 20px;
+  color: var(--ink2);
+  max-width: 66ch;
+}
+
+li {
+  margin-bottom: 10px;
+}
+
+li strong {
+  color: var(--ink);
+}
+
+.pass-row {
+  padding: 20px 0;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.pass-row:first-of-type {
+  border-top: 2px solid var(--ink);
+  margin-top: 20px;
+}
+
+.pass-title {
+  grid-column: 1 / 4;
+}
+
+.pass-attack {
+  grid-column: 4 / 8;
+  border-left: 2px solid var(--accent-2);
+  padding-left: 16px;
+}
+
+.pass-fix {
+  grid-column: 8 / -1;
+  border-left: 2px solid var(--accent);
+  padding-left: 16px;
+}
+
+@media (max-width: 900px) {
+  .pass-title, .pass-attack, .pass-fix {
+    grid-column: 1 / -1;
+  }
+}
+
+figure {
+  margin-top: 28px;
+  width: 100%;
+}
+
+figure figcaption.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+
+figure figcaption.fig-note {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 10px;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.code-inline {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--accent-text);
+}
+
+pre {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+  border-left: 2px solid var(--ink);
+  padding: 4px 0 4px 18px;
+  margin-top: 16px;
+  overflow-x: auto;
+  white-space: pre;
+}
+</style>
+</head>
+<body>
+
+<header class="grid">
+  <div class="col-full">
+    <h1>5-Pass Hater-Hardened V3 Architecture for Murlidhar Taste Of Indore</h1>
+    <p class="deck">
+      Full-stack specification for <strong>Murlidhar Taste Of Indore</strong> (<a href="tel:+919561845472">+91 95618 45472</a>, <a href="https://share.google/CcPtltjmIQ6ZlYMM4" target="_blank" rel="noopener noreferrer">Google Maps</a>), stress-tested across five adversarial review rounds—covering bot spam, morning rush bottlenecks, loyalty math bugs, Meta WhatsApp bans, and cashier cash-drawer reconciliation.
+    </p>
+    <p class="verdict-lead">
+      Hardened V3 Principle: Every offline token lives for 30 minutes behind UUIDv4 URLs and rate limits; cashiers can adjust items, scan/search tokens, and approve Cash or Counter UPI atomically; sub-₹100 orders still refresh <span class="code-inline">last_visit_at</span> so daily Poha regulars aren't treated as churned; and every cashier action writes to an immutable <span class="code-inline">audit_events</span> table.
+    </p>
+
+    <div class="metric-strip">
+      <div>
+        <div class="metric-num">5 passes</div>
+        <div class="metric-desc">Adversarial stress tests across security, rush UX, retention math, Meta compliance, and auditability.</div>
+      </div>
+      <div>
+        <div class="metric-num">30 min</div>
+        <div class="metric-desc">Token TTL with 1-tap cashier item-adjust and a 60-min late-revive fallback.</div>
+      </div>
+      <div>
+        <div class="metric-num">₹100 / ₹50</div>
+        <div class="metric-desc">Minimum paid bill per stamp and maximum 5th-stamp reward cap, enforced in Postgres RPC.</div>
+      </div>
+      <div>
+        <div class="metric-num warn">8 tables</div>
+        <div class="metric-desc">Normalized PostgreSQL schema with strict RLS, append-only stamp ledger, and audit log.</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="sec grid">
+  <div class="col-full">
+    <h2>1. Five-Pass Hater Audit &amp; Refinements</h2>
+    <p class="measure">
+      Instead of stopping at one critique, we attacked the V2 plan from five distinct operational angles—each pass uncovering a real production failure and forcing a concrete architectural fix.
+    </p>
+
+    <div class="pass-row">
+      <div class="pass-title">
+        <h3>Pass 1: Security &amp; Concurrency</h3>
+        <p class="measure">Abuse &amp; race-condition audit</p>
+      </div>
+      <div class="pass-attack">
+        <p><strong>Hater Attack:</strong> A bot floods <span class="code-inline">POST /api/tokens</span> to spam the cashier screen with 500 fake tokens, guesses sequential token URLs, or two cashier tabs tap Approve at the exact same millisecond.</p>
+      </div>
+      <div class="pass-fix">
+        <p><strong>V3 Fix:</strong> Gate token creation with Cloudflare Turnstile + IP/phone rate limits (max 3 active pending tokens per phone), use non-guessable UUIDv4 in <span class="code-inline">/token/[uuid]</span>, and lock rows with <span class="code-inline">SELECT ... FOR UPDATE NOWAIT</span> inside Postgres.</p>
+      </div>
+    </div>
+
+    <div class="pass-row">
+      <div class="pass-title">
+        <h3>Pass 2: Morning Rush Floor UX</h3>
+        <p class="measure">8:30 AM Pune counter speed</p>
+      </div>
+      <div class="pass-attack">
+        <p><strong>Hater Attack:</strong> During a Poha/Kachori rush, scrolling 15 pending tokens on a phone fails, and if a customer says <em>"add one Butter Milk ₹30"</em> at the counter, the token total no longer matches what they pay.</p>
+      </div>
+      <div class="pass-fix">
+        <p><strong>V3 Fix:</strong> Render a scannable QR on the customer's <span class="code-inline">/token/[uuid]</span> screen plus a 3-digit numeric search (<span class="code-inline">104</span>) on <span class="code-inline">/counter</span>, and let the cashier add/remove items in 1 tap before approving.</p>
+      </div>
+    </div>
+
+    <div class="pass-row">
+      <div class="pass-title">
+        <h3>Pass 3: Loyalty &amp; Churn Math</h3>
+        <p class="measure">Sub-₹100 regulars bug</p>
+      </div>
+      <div class="pass-attack">
+        <p><strong>Hater Attack:</strong> A daily regular buying ₹25 Poha + ₹25 Samosa (₹50) never hits ₹100. Worse, if <span class="code-inline">last_visit_at</span> only updates when a stamp is earned, your <em>daily</em> customer gets flagged as "21 days inactive" and sent win-back promos!</p>
+      </div>
+      <div class="pass-fix">
+        <p><strong>V3 Fix:</strong> Update <span class="code-inline">last_visit_at</span> on <strong>every</strong> <span class="code-inline">APPROVED_PAID</span> order (even ₹25), show a cart nudge (<em>"Add ₹40 Jalebi to hit ₹100 for a stamp"</em>), and cap earned stamps at 1 per 4 hours per phone.</p>
+      </div>
+    </div>
+
+    <div class="pass-row">
+      <div class="pass-title">
+        <h3>Pass 4: Meta WhatsApp Cost &amp; Bans</h3>
+        <p class="measure">Deliverability &amp; spend control</p>
+      </div>
+      <div class="pass-attack">
+        <p><strong>Hater Attack:</strong> Sending paid Meta marketing templates (~₹0.80/msg) to every one-time tourist who ate once 21 days ago burns cash and spikes "Report Spam" clicks, tanking the WhatsApp sender's quality rating.</p>
+      </div>
+      <div class="pass-fix">
+        <p><strong>V3 Fix:</strong> Restrict automated 21-day win-backs to opted-in customers with <strong>2+ prior approved visits</strong>, enforce a daily send cap (e.g., 25/day) and 30-day cooldown, and auto-opt-out anyone whose webhook returns <span class="code-inline">blocked</span>.</p>
+      </div>
+    </div>
+
+    <div class="pass-row">
+      <div class="pass-title">
+        <h3>Pass 5: Cashier Fraud &amp; EOD Audit</h3>
+        <p class="measure">Cash drawer reconciliation</p>
+      </div>
+      <div class="pass-attack">
+        <p><strong>Hater Attack:</strong> Without an audit trail, a cashier can pocket ₹250 cash while marking the token <span class="code-inline">REJECTED</span>, or approve phantom cash orders to hand out free ₹50 stamp rewards to friends.</p>
+      </div>
+      <div class="pass-fix">
+        <p><strong>V3 Fix:</strong> Write every <span class="code-inline">APPROVE</span>, <span class="code-inline">REJECT</span>, <span class="code-inline">ADJUST</span>, <span class="code-inline">REVIVE</span>, and <span class="code-inline">REDEEM</span> to an immutable <span class="code-inline">audit_events</span> table and add an <span class="code-inline">/owner/closeout</span> drawer reconciliation screen.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec grid">
+  <div class="col-full">
+    <h2>2. Hardened 30-Minute Token State Machine</h2>
+    <p class="measure">
+      Every order enters <span class="code-inline">PENDING_COUNTER_PAY</span> with a 30-minute server TTL. Cashiers can adjust items before approving, reject unpaid orders, or revive a recently expired token within 60 minutes if food took longer than 30 minutes to prepare—with every transition logged.
+    </p>
+
+    <figure>
+      <figcaption class="fig-title">All state transitions execute atomically in Postgres and log to audit_events</figcaption>
+      <svg viewBox="0 0 700 265" width="100%" role="img" aria-label="V3 Hardened 30-Minute Token State Machine">
+        <defs>
+          <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+          </marker>
+          <marker id="arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B91C1C"/>
+          </marker>
+          <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+          </marker>
+        </defs>
+
+        <rect x="14" y="96" width="132" height="72" fill="none" stroke="#0F172A" stroke-width="1.5"/>
+        <text x="80" y="124" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Token Created</text>
+        <text x="80" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#475569">UUID + #M-104</text>
+
+        <line x1="146" y1="132" x2="178" y2="132" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-g)"/>
+
+        <rect x="182" y="84" width="174" height="96" fill="none" stroke="#2563EB" stroke-width="2"/>
+        <text x="269" y="112" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#1E3A8A">PENDING_COUNTER_PAY</text>
+        <text x="269" y="134" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#334155">30:00 live countdown</text>
+        <text x="269" y="152" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">Optional counter adjust</text>
+        <text x="269" y="170" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#1E3A8A">FOR UPDATE NOWAIT</text>
+
+        <!-- Approve -->
+        <line x1="356" y1="102" x2="430" y2="48" stroke="#2563EB" stroke-width="1.5" marker-end="url(#arr-b)"/>
+        <text x="382" y="64" font-family="Inter, sans-serif" font-size="12" fill="#1E3A8A">Approve</text>
+
+        <rect x="434" y="14" width="252" height="68" fill="none" stroke="#2563EB" stroke-width="2"/>
+        <text x="560" y="38" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#1E3A8A">APPROVED_PAID (Cash / UPI)</text>
+        <text x="560" y="56" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#334155">Updates last_visit_at always</text>
+        <text x="560" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#1E3A8A">+1 Stamp if total ≥ ₹100 (4h cap)</text>
+
+        <!-- Reject -->
+        <line x1="356" y1="132" x2="430" y2="132" stroke="#B91C1C" stroke-width="1.5" marker-end="url(#arr-r)"/>
+        <text x="393" y="124" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#7F1D1D">Reject</text>
+
+        <rect x="434" y="100" width="252" height="64" fill="none" stroke="#B91C1C" stroke-width="1.5"/>
+        <text x="560" y="126" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#7F1D1D">REJECTED</text>
+        <text x="560" y="146" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">0 stamps · Logged to audit_events</text>
+
+        <!-- Expire -->
+        <line x1="356" y1="162" x2="430" y2="214" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-g)"/>
+        <text x="378" y="204" font-family="Inter, sans-serif" font-size="12" fill="#475569">&gt; 30m</text>
+
+        <rect x="434" y="182" width="252" height="68" fill="none" stroke="#475569" stroke-width="1.5"/>
+        <text x="560" y="208" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#0F172A">EXPIRED</text>
+        <text x="560" y="228" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">Cashier can Revive within 60m</text>
+      </svg>
+      <figcaption class="fig-note">Pass 1–5 hardened state machine: prevents double-stamping, tracks sub-₹100 visits, and audits late revivals.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec grid">
+  <div class="col-left">
+    <h2>3. Frontend Structure (Next.js App Router)</h2>
+    <p>
+      Three isolated route groups with a PWA Service Worker caching the 57-item menu and active counter queue for resilience against mobile network drops.
+    </p>
+    <pre>/src
+├── app/
+│   ├── (customer)/
+│   │   ├── page.tsx          # Menu + ₹100 Nudge
+│   │   ├── token/[uuid]/     # 30m Timer + QR
+│   │   └── card/             # Stamps + Maps
+│   ├── (counter)/counter/    # Scan/Search + Pay
+│   ├── (owner)/owner/
+│   │   ├── page.tsx          # Stats + Win-Back
+│   │   └── closeout/         # EOD Cash Check
+│   └── api/                  # REST + Crons
+├── lib/
+│   ├── supabase/             # Server + Browser
+│   ├── validators/           # Zod schemas
+│   └── whatsapp/             # Meta Cloud API
+└── db/migrations/            # SQL + RLS + RPC</pre>
+  </div>
+
+  <div class="col-right">
+    <table>
+      <thead>
+        <tr>
+          <th>Route</th>
+          <th>Role</th>
+          <th>V3 Hardened UI Behavior</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="code-inline">/</span></td>
+          <td>Customer</td>
+          <td>Time-aware menu tabs (<em>Breakfast</em> 7:00–11:30 AM, <em>Thalis &amp; Main Course</em> after). Live cart bar shows stamp threshold progress (<em>"₹80 — add ₹20 to earn 1 stamp"</em>). Turnstile-protected submit.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">/token/[uuid]</span></td>
+          <td>Customer</td>
+          <td>Shows <span class="code-inline">#M-104</span>, a scannable token QR for the cashier, itemized ₹ total, and live 30:00 countdown. Subscribes via Supabase Realtime to flip instantly on approval or rejection.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">/card</span></td>
+          <td>Customer</td>
+          <td>Displays active stamps (0–5), ₹50 reward voucher when unlocked, tap-to-call (<a href="tel:+919561845472">+91 95618 45472</a>), and decoupled <a href="https://share.google/CcPtltjmIQ6ZlYMM4" target="_blank" rel="noopener noreferrer">Google Maps link</a>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">/counter</span></td>
+          <td>Cashier</td>
+          <td>3-digit token search + camera QR scanner, oldest-first queue with remaining-time badges, 1-tap <strong>+/- item adjust</strong>, <strong>Approve Cash</strong>, <strong>Approve UPI</strong>, <strong>Reject</strong>, and <strong>Revive (&lt;60m)</strong>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">/owner/closeout</span></td>
+          <td>Owner</td>
+          <td>End-of-day shift reconciliation: Cash total vs. Counter UPI total, ₹50 rewards redeemed, rejection-rate anomaly flags, and 2+ visit opted-in win-back queue.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec grid">
+  <div class="col-full">
+    <h2>4. Backend API, Concurrency &amp; Webhook Layer</h2>
+    <p class="measure">
+      All price calculations, 30-minute expiry checks, stamp eligibility, and WhatsApp rate limits execute server-side. Client requests only pass item IDs, quantities, and customer phone numbers.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Endpoint / Job</th>
+          <th>Auth &amp; Rate Limit</th>
+          <th>Server &amp; Database Execution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="code-inline">POST /api/tokens</span></td>
+          <td>Public + Turnstile + max 3 active/phone</td>
+          <td>Validates cart via Zod, fetches live <span class="code-inline">menu_items.price_inr</span>, computes <span class="code-inline">total_inr</span>, generates daily <span class="code-inline">#M-xxx</span> + UUIDv4, sets <span class="code-inline">expires_at = now() + 30m</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">POST /api/counter/tokens/[id]/approve</span></td>
+          <td>Cashier / Owner + Staff PIN</td>
+          <td>Optional item adjustments applied first; calls Postgres RPC <span class="code-inline">approve_counter_order</span> with <span class="code-inline">FOR UPDATE NOWAIT</span>. Updates <span class="code-inline">last_visit_at</span> always; credits <span class="code-inline">+1</span> stamp only if <span class="code-inline">total_inr &gt;= 100</span> and no stamp earned in past 4 hours.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">POST /api/counter/tokens/[id]/reject</span></td>
+          <td>Cashier / Owner</td>
+          <td>Transitions <span class="code-inline">PENDING_COUNTER_PAY</span> → <span class="code-inline">REJECTED</span>, stores reason, writes <span class="code-inline">audit_events</span> row.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">POST /api/counter/tokens/[id]/revive</span></td>
+          <td>Cashier / Owner</td>
+          <td>Allows approving an <span class="code-inline">EXPIRED</span> token within 60 min of expiry; mandatory audit log entry with <span class="code-inline">staff_id</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">POST /api/counter/rewards/redeem</span></td>
+          <td>Cashier / Owner</td>
+          <td>Atomic RPC verifies net stamps ≥ 5, writes <span class="code-inline">-5</span> in <span class="code-inline">stamp_ledger</span>, applies up to ₹50 discount, logs <span class="code-inline">audit_events</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">CRON /api/cron/expire-tokens</span></td>
+          <td>Cron Secret (5 min)</td>
+          <td>Batch-updates <span class="code-inline">PENDING_COUNTER_PAY</span> where <span class="code-inline">expires_at &lt;= now()</span> to <span class="code-inline">EXPIRED</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">CRON /api/cron/winback</span> &amp; <span class="code-inline">POST /api/webhooks/wa</span></td>
+          <td>Cron Secret / Meta HMAC</td>
+          <td>Daily 10 AM IST job sends Meta templates (cap 25/day) to opted-in customers with ≥ 2 visits &amp; 21+ days inactive (30-day cooldown). Webhook sets <span class="code-inline">opt_in_whatsapp = false</span> on block/opt-out.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec grid">
+  <div class="col-full">
+    <h2>5. Database Architecture (8 PostgreSQL Tables + RLS)</h2>
+    <p class="measure">
+      Adding <span class="code-inline">audit_events</span> alongside the append-only <span class="code-inline">stamp_ledger</span> gives Murlidhar bank-grade traceability over cash approvals, late token revivals, and reward redemptions.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Table</th>
+          <th>Key Columns</th>
+          <th>Constraints, Indexes &amp; RLS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="code-inline">shops</span></td>
+          <td><span class="code-inline">id, slug, name, phone, maps_url, min_stamp_inr, reward_cap_inr, token_ttl_min</span></td>
+          <td>Murlidhar defaults: <span class="code-inline">min_stamp_inr=100</span>, <span class="code-inline">reward_cap_inr=50</span>, <span class="code-inline">token_ttl_min=30</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">menu_items</span></td>
+          <td><span class="code-inline">id, shop_id, category, name, price_inr, meal_window, is_available</span></td>
+          <td>57 deduplicated items. Index <span class="code-inline">(shop_id, is_available)</span>. <span class="code-inline">OWNER</span>-only write policy.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">customers</span></td>
+          <td><span class="code-inline">id, shop_id, phone_e164, name, opt_in_whatsapp, visit_count, last_visit_at, last_stamp_at, cooldown_until</span></td>
+          <td>Unique <span class="code-inline">(shop_id, phone_e164)</span>. RLS blocks direct public reads; accessed via server role.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">orders</span></td>
+          <td><span class="code-inline">id (uuid), shop_id, customer_id, token_code, items_json, total_inr, status, payment_mode, expires_at, approved_by, approved_at</span></td>
+          <td>Partial index <span class="code-inline">(shop_id, expires_at) WHERE status='PENDING_COUNTER_PAY'</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">stamp_ledger</span></td>
+          <td><span class="code-inline">id, shop_id, customer_id, order_id, delta, reason, created_at</span></td>
+          <td>Append-only (<span class="code-inline">+1</span> / <span class="code-inline">-5</span>). Unique index <span class="code-inline">(order_id) WHERE delta &gt; 0</span> prevents double-stamps.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">staff_users</span></td>
+          <td><span class="code-inline">id, shop_id, auth_user_id, role, is_active</span></td>
+          <td>Roles: <span class="code-inline">CASHIER</span>, <span class="code-inline">OWNER</span>. Enforces RLS across <span class="code-inline">orders</span> and <span class="code-inline">closeout</span> views.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">whatsapp_campaigns</span></td>
+          <td><span class="code-inline">id, shop_id, customer_id, template_name, wa_message_id, status, sent_at</span></td>
+          <td>Tracks Meta delivery/read/block webhook states for ROI &amp; opt-out sync.</td>
+        </tr>
+        <tr>
+          <td><span class="code-inline">audit_events</span></td>
+          <td><span class="code-inline">id, shop_id, actor_staff_id, action, entity_id, payload_json, created_at</span></td>
+          <td>Insert-only log for every approve, reject, adjust, revive, redeem, and menu price change.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec grid">
+  <div class="col-full">
+    <h2>6. End-to-End V3 System &amp; Reconciliation Flow</h2>
+    <p class="measure">
+      The diagram below maps how customer actions, cashier offline approvals, and nightly owner closeouts stay synchronized without needing a paid online payment gateway or fragile POS integration.
+    </p>
+
+    <figure>
+      <figcaption class="fig-title">Realtime token sync and nightly closeout close the loop on offline counter payments</figcaption>
+      <svg viewBox="0 0 700 220" width="100%" role="img" aria-label="V3 System and Reconciliation Flow">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+          </marker>
+        </defs>
+
+        <rect x="14" y="24" width="154" height="72" fill="none" stroke="#0F172A" stroke-width="1.5"/>
+        <text x="91" y="52" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Customer PWA</text>
+        <text x="91" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">Turnstile · 30m QR</text>
+
+        <rect x="14" y="124" width="154" height="72" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+        <text x="91" y="152" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#1E3A8A">Counter / Owner</text>
+        <text x="91" y="172" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">Scan · Adjust · Closeout</text>
+
+        <line x1="168" y1="60" x2="218" y2="96" stroke="#475569" stroke-width="1.5" marker-end="url(#a1)"/>
+        <line x1="168" y1="160" x2="218" y2="126" stroke="#475569" stroke-width="1.5" marker-end="url(#a1)"/>
+
+        <rect x="222" y="52" width="184" height="114" fill="none" stroke="#0F172A" stroke-width="1.5"/>
+        <text x="314" y="82" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Next.js API Guard</text>
+        <text x="314" y="104" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#334155">DB price recompute</text>
+        <text x="314" y="122" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#334155">Role + PIN + Rate limit</text>
+        <text x="314" y="140" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">Meta webhook HMAC</text>
+
+        <line x1="406" y1="109" x2="444" y2="109" stroke="#475569" stroke-width="1.5" marker-end="url(#a1)"/>
+
+        <rect x="448" y="24" width="238" height="86" fill="none" stroke="#2563EB" stroke-width="2"/>
+        <text x="567" y="52" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#1E3A8A">Postgres + RLS + RPC</text>
+        <text x="567" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#334155">8 tables · stamp_ledger</text>
+        <text x="567" y="90" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">audit_events · Realtime</text>
+
+        <rect x="448" y="128" width="238" height="68" fill="none" stroke="#0F172A" stroke-width="1.5"/>
+        <text x="567" y="156" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Crons &amp; WA Cloud API</text>
+        <text x="567" y="176" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">5m Expire · 2+ visit Win-Back</text>
+      </svg>
+      <figcaption class="fig-note">V3 architecture eliminates double-stamping, protects against spam floods, and reconciles offline cash daily.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec grid">
+  <div class="col-full">
+    <h2>Sources</h2>
+    <ol>
+      <li><a href="https://www.instagram.com/reel/De1FK-ZEYX7/?jplx=MWEzYzBnN2Z6a2Jz" target="_blank" rel="noopener noreferrer">Instagram Reel by @superaicoach (CAFEDESK 5-Screen Cafe App Pitch, Oct 23, 2026)</a></li>
+      <li><a href="https://share.google/CcPtltjmIQ6ZlYMM4" target="_blank" rel="noopener noreferrer">Murlidhar Taste Of Indore — Google Maps Listing</a></li>
+      <li>User-provided menu sheets (<span class="code-inline">1000281207.png</span>, <span class="code-inline">1000281208.png</span>), shop contact (<a href="tel:+919561845472">+91 95618 45472</a>), offline counter payment + 30-minute token rules, and confirmed ₹100 / ₹50 stamp economics</li>
+    </ol>
+  </div>
+</section>
+
+</body>
+</html>

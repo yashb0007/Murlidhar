@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/expire-tokens",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/winback",
+      "schedule": "30 4 * * *"
+    }
+  ]
+}

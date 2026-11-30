@@ -1,0 +1,81 @@
+import type { Config } from 'tailwindcss';
+
+const config: Config = {
+  content: [
+    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/features/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+  ],
+  theme: {
+    extend: {
+      colors: {
+        brand: '#C2410C',
+        'brand-strong': '#9A3412',
+        'brand-tint': '#FFF7ED',
+        'brand-decor': '#EA580C',
+        action: '#1E3A8A',
+        'action-tint': '#EFF6FF',
+        success: '#15803D',
+        'success-tint': '#F0FDF4',
+        warning: '#B45309',
+        'warning-tint': '#FFFBEB',
+        danger: '#B91C1C',
+        'danger-tint': '#FEF2F2',
+        ink: '#0F172A',
+        'ink-2': '#334155',
+        muted: '#475569',
+        subtle: '#64748B',
+        hairline: '#E2E8F0',
+        surface: '#FFFFFF',
+        'surface-2': '#F8FAFC',
+      },
+      borderRadius: {
+        sm: '6px',
+        md: '10px',
+        lg: '14px',
+        full: '9999px',
+      },
+      spacing: {
+        xs: '4px',
+        sm: '8px',
+        md: '16px',
+        lg: '24px',
+        xl: '32px',
+        tap: '48px',
+        'phone-gutter': '16px',
+        'tablet-gutter': '24px',
+      },
+      fontFamily: {
+        display: ['var(--font-space-grotesk)', 'sans-serif'],
+        h1: ['var(--font-space-grotesk)', 'sans-serif'],
+        h2: ['var(--font-space-grotesk)', 'sans-serif'],
+        price: ['var(--font-space-grotesk)', 'sans-serif'],
+        body: ['var(--font-inter)', 'sans-serif'],
+        label: ['var(--font-inter)', 'sans-serif'],
+        input: ['var(--font-inter)', 'sans-serif'],
+        token: ['var(--font-jetbrains-mono)', 'monospace'],
+        mono: ['var(--font-jetbrains-mono)', 'monospace'],
+      },
+      fontSize: {
+        display: ['40px', { lineHeight: '1.05', letterSpacing: '-0.02em', fontWeight: '700' }],
+        h1: ['28px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
+        h2: ['20px', { lineHeight: '1.25', fontWeight: '600' }],
+        price: ['16px', { lineHeight: '1.2', fontWeight: '600' }],
+        body: ['15px', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '1.45', fontWeight: '400' }],
+        label: ['13px', { lineHeight: '1.3', fontWeight: '600' }],
+        input: ['16px', { lineHeight: '1.4', fontWeight: '400' }],
+        token: ['56px', { lineHeight: '1', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '1.3', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        enter: '250ms',
+        celebrate: '900ms',
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;

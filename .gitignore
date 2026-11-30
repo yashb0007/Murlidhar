@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel/
+database/supabase/.temp/
+resto/
+resto.zip
+references/upstream-repository/
