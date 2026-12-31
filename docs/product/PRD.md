@@ -20,6 +20,6 @@
 5. **Time-of-Day Menu Focus:** Auto-highlight *Pune's Favourites (Breakfast)* from 07:00–11:30 IST and *Thalis & Main Course* from 11:30–23:00 IST.
 
 ## 1.3 User Personas & Screens
-- **Customer (`/`, `/token/[uuid]`, `/card`):** Opens the menu, receives an order number to show at the counter, and can call the shop or open Google Maps. The phone typed online is saved on the order; it only becomes a loyalty customer when the cashier confirms it in person. Online orders never create WhatsApp consent.
+- **Customer (`/`, `/token/[uuid]`, `/account`):** Opens the menu, receives an order number to show at the counter, and can call the shop or open Google Maps. Anyone can order with a phone number and no security check. On `/account` a customer signs in with their name and phone number and sees only their number of approved orders and stamps. An order earns a stamp only if its number has an account, and only once staff approve it. Online orders never create WhatsApp consent.
 - **Cashier (`/counter`):** Searches or selects an order by number, optionally adjusts items (`+/-` Butter Milk, etc.), approves Cash/UPI or rejects unpaid orders, and revives recently expired orders (<60 min) if needed.
 - **Owner (`/owner`, `/owner/closeout`):** Views repeat rate, top dishes, 21-day win-back campaign metrics, and nightly Cash vs. Counter UPI drawer closeout.

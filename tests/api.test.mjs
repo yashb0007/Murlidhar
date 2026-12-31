@@ -109,6 +109,58 @@ test('the owner can close a past day but not a future one', async () => {
   assert.equal((await owner.call('POST', '/api/owner/closeout', { date: '2999-01-01', ...totals })).status, 400);
 });
 
+test('orders and stamps count for an account only after staff approve them', async () => {
+  const owner = device('10.0.6.1');
+  assert.equal((await ownerSignIn(owner)).status, 200);
+  const approve = (id) => owner.call('POST', `/api/counter/tokens/${id}/approve`, { paymentMode: 'CASH' });
+  const customer = device('10.0.6.2');
+  const phone = '9876511001';
+  const counts = async () => (await customer.call('GET', '/api/account')).body.customer;
+  assert.equal(await counts(), null);
+
+  const guestOrder = await customer.call('POST', '/api/tokens', { items: thali, phone });
+  assert.equal(guestOrder.status, 201, 'anyone can order, with no security check');
+  assert.equal((await approve(guestOrder.body.orderId)).body.stampDelta, 0, 'no account, no stamp');
+
+  const waiting = await customer.call('POST', '/api/tokens', { items: thali, phone });
+  assert.equal((await customer.call('POST', '/api/account', { name: 'Asha Patil', phone })).status, 200);
+  assert.deepEqual(await counts(), { name: 'Asha Patil', orders: 0, stamps: 0 }, 'nothing counts before approval');
+  assert.equal((await approve(waiting.body.orderId)).body.stampDelta, 1);
+  assert.deepEqual(await counts(), { name: 'Asha Patil', orders: 1, stamps: 1 });
+
+  const signedInOrder = await customer.call('POST', '/api/tokens', { items: thali });
+  assert.equal(signedInOrder.status, 201, 'a signed-in customer does not type the number again');
+  const queued = (await owner.call('GET', '/api/counter/queue')).body.orders
+    .find((order) => order.id === signedInOrder.body.orderId);
+  assert.equal(queued.customerName, 'Asha Patil');
+  await owner.call('POST', `/api/counter/tokens/${queued.id}/reject`, { reason: 'UNPAID' });
+  assert.equal((await counts()).orders, 1, 'a rejected order does not count');
+
+  assert.equal((await customer.call('DELETE', '/api/account')).status, 200);
+  assert.equal(await counts(), null);
+  assert.equal((await customer.call('POST', '/api/tokens', { items: thali })).status, 400, 'signed out needs a number');
+});
+
+test('account sign-in checks the name and limits guesses', async () => {
+  const phone = '9876511002';
+  const asha = device('10.0.7.1');
+  const taps = await Promise.all([1, 2, 3].map(() => asha.call('POST', '/api/account', { name: 'Asha', phone })));
+  assert.deepEqual(taps.map((tap) => tap.status), [200, 200, 200], 'tapping twice still signs in');
+  const again = await device('10.0.7.2').call('POST', '/api/account', { name: '  asha   PATIL ', phone });
+  assert.deepEqual(again.body.customer, { name: 'Asha', orders: 0, stamps: 0 }, 'the first name is enough');
+
+  const stranger = device('10.0.7.3');
+  for (let guess = 0; guess < 5; guess += 1) {
+    const reply = await stranger.call('POST', '/api/account', { name: `Guess ${guess}`, phone });
+    assert.equal(reply.status, 401);
+    assert.doesNotMatch(JSON.stringify(reply.body), /asha/i);
+  }
+  assert.equal((await stranger.call('POST', '/api/account', { name: 'Asha', phone })).status, 429);
+  assert.equal((await asha.call('GET', '/api/account')).body.customer.name, 'Asha', 'the signed-in customer is not affected');
+  assert.equal((await stranger.call('GET', '/api/counter/queue')).status, 401);
+  assert.equal((await asha.call('GET', '/api/counter/queue')).status, 401, 'a customer is not staff');
+});
+
 test('erasing a customer keeps the bill and the queue working', async () => {
   const owner = device('10.0.4.1');
   await ownerSignIn(owner);

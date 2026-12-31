@@ -10,7 +10,7 @@ This is a full-stack ordering and staff-operations app for a street food restaur
 - Next.js API routes and PostgreSQL functions (Supabase-hosted in production)
 - Server-validated staff PIN sessions
 - Offline counter payments (Cash or Counter UPI); no online payment gateway
-- Cloudflare Turnstile for public order submission
+- Customer accounts by name and phone number, showing order and stamp counts only
 - Meta WhatsApp Cloud API for opt-in campaigns
 
 ## Architecture
@@ -35,11 +35,11 @@ Keep database credentials and staff authorization on the server. Do not import b
 
 ## Documentation
 
-- Setup: `docs/9. Setup.md`
-- Product requirements: `docs/1. PRD.md`
-- Architecture: `docs/3. ARCHITECTURE.md`
-- Database: `docs/4. DATABASE.md`
-- API: `docs/5. API.md`
+- Setup: `docs/setup/SETUP.md`
+- Product requirements: `docs/product/PRD.md`
+- Architecture: `docs/architecture/ARCHITECTURE.md`
+- Database: `docs/database/DATABASE.md`
+- API: `docs/api/API.md`
 - Design system: `docs/reference/design/DESIGN.md`
 - Architecture source material: `docs/reference/architecture/`
 - Stitch prompts: `docs/reference/design/murlidhar-stitch-prompt-pack.md`

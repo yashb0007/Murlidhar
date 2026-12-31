@@ -22,21 +22,32 @@ async function quoteWalkIn(shopId: string, rawPhone: string) {
   const phone = normalizeIndianPhone(rawPhone);
   if (!phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
 
-  const { rows } = await query<{ reward_cap_inr: number; stamp_balance: number }>(
-    `SELECT shop.reward_cap_inr, coalesce(sum(ledger.delta), 0)::int AS stamp_balance
+  const { rows } = await query<{ reward_cap_inr: number; stamp_balance: number; customer_name: string | null }>(
+    `SELECT shop.reward_cap_inr, customer.name AS customer_name, coalesce(sum(ledger.delta), 0)::int AS stamp_balance
      FROM public.shops AS shop
      LEFT JOIN public.customers AS customer
        ON customer.shop_id = shop.id AND customer.phone_e164 = $2
+       AND customer.account_created_at IS NOT NULL
      LEFT JOIN public.stamp_ledger AS ledger ON ledger.customer_id = customer.id
      WHERE shop.id = $1
-     GROUP BY shop.id`,
+     GROUP BY shop.id, customer.id`,
     [shopId, phone]
   );
   const result = rows[0];
   if (!result) return NextResponse.json({ error: 'Shop not found.' }, { status: 404 });
+  if (result.customer_name === null) {
+    return NextResponse.json(
+      { error: 'This number has no account yet, so it has no stamps.' },
+      { status: 409 }
+    );
+  }
   const stampBalance = Math.max(0, result.stamp_balance);
   if (stampBalance < 5) return rewardNotReady(stampBalance);
-  return NextResponse.json({ stampBalance, rewardCapInr: result.reward_cap_inr });
+  return NextResponse.json({
+    stampBalance,
+    rewardCapInr: result.reward_cap_inr,
+    customerName: result.customer_name,
+  });
 }
 
 export async function POST(request: Request) {

@@ -10,7 +10,7 @@ import { Modal } from '@/frontend/components/ui/Modal';
 import { PhoneField } from '@/frontend/components/ui/PhoneField';
 import { QtyStepper } from '@/frontend/components/ui/QtyStepper';
 import { StateButton } from '@/frontend/components/ui/StateButton';
-import { TurnstileWidget } from '@/frontend/features/customer/TurnstileWidget';
+import { useCustomer } from '@/frontend/features/customer/useCustomer';
 import { MenuItem } from '@/shared/types';
 
 interface OrderSheetProps {
@@ -23,8 +23,7 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
   const { cart, menuItems, addToCart, removeFromCart, createToken } = useMurlidhar();
 
   const [phone, setPhone] = useState(process.env.NODE_ENV === 'development' ? '9876543210' : '');
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const { customer, refresh: refreshCustomer } = useCustomer(open);
   const [status, setStatus] = useState<'idle' | 'busy' | 'done'>('idle');
   const [phoneError, setPhoneError] = useState('');
   // Placing the order empties the cart; keep showing what was ordered until the next page.
@@ -43,21 +42,17 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (status !== 'idle') return;
-    if (phone.length !== 10) {
+    if (!customer && phone.length !== 10) {
       setPhoneError('Enter a 10-digit mobile number.');
-      return;
-    }
-    if (!turnstileToken) {
-      setPhoneError('Complete the security check first.');
       return;
     }
     setPhoneError('');
     placedItems.current = cartItems;
     setStatus('busy');
-    const token = await createToken({ phone, turnstileToken });
+    const token = await createToken({ phone: customer ? undefined : phone });
     if (!token) {
-      setTurnstileToken(null);
-      setTurnstileResetKey((current) => current + 1);
+      // If the customer was signed out meanwhile, this brings the number field back.
+      void refreshCustomer();
       setStatus('idle');
       return;
     }
@@ -112,31 +107,38 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
           <span className="font-h1 text-h1 tabular-nums text-ink">₹{totalInr}</span>
         </div>
 
-        <PhoneField
-          id="order-phone"
-          label="Mobile number"
-          value={phone}
-          onChange={(digits) => {
-            setPhone(digits);
-            setPhoneError('');
-          }}
-          error={phoneError}
-          hint={
-            <>
-              Saved with your order. Confirm it at the counter to collect stamps.{' '}
-              <Link href="/privacy" className="underline underline-offset-2">Privacy</Link>
-            </>
-          }
-        />
-
-        <TurnstileWidget onVerify={setTurnstileToken} resetKey={turnstileResetKey} />
+        {customer === undefined ? (
+          <div aria-hidden="true" className="skeleton h-[92px]" />
+        ) : customer ? (
+          <p className="font-body text-body-sm text-ink-2">
+            Ordering as <strong className="font-semibold text-ink">{customer.name}</strong>. This order is added to your
+            account when the counter approves it.
+          </p>
+        ) : (
+          <PhoneField
+            id="order-phone"
+            label="Mobile number"
+            value={phone}
+            onChange={(digits) => {
+              setPhone(digits);
+              setPhoneError('');
+            }}
+            error={phoneError}
+            hint={
+              <>
+                Saved with your order.{' '}
+                <Link href="/account" className="underline underline-offset-2">Sign in to collect stamps</Link>
+              </>
+            }
+          />
+        )}
 
         <StateButton
           type="submit"
           state={status}
           busyLabel="Placing order…"
           doneLabel="Order placed"
-          disabled={items.length === 0}
+          disabled={items.length === 0 || customer === undefined}
           className="btn-lg btn-primary w-full"
         >
           Get my token

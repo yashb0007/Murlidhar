@@ -1,8 +1,8 @@
 # 11. Authentication, Authorization & Security
 
 ## 11.1 Role-Based Access Control
-- **Customers:** UUIDv4 token URLs expose only that order's status and item details. They do not expose customer stamp balances or visit history.
-- Public online orders store the typed phone as unverified and are linked to a customer record only when a cashier confirms it in person. Loyalty enrollment and WhatsApp consent are handled separately; an order form must not create consent.
+- **Customers:** UUIDv4 token URLs expose only that order's status and item details. They do not expose customer stamp balances or visit history. Customers sign in on `/account` with a name and phone number, which does not prove who they are, so it returns only the number of approved orders and stamps.
+- Online orders link to the account with the typed phone, if there is one. Staff approval decides whether the order counts, and staff check who the customer is before giving a reward. Neither an order nor an account creates WhatsApp consent.
 - **Cashiers (`CASHIER`):** Authenticated with a 4-digit shift PIN. A bcrypt PIN hash and peppered lookup hash stay server-side; successful logins receive an opaque, HttpOnly, SameSite=Strict, 8-hour session cookie. Can view active queue, adjust items, approve/reject/revive tokens, and redeem rewards.
 - **Owner (`OWNER`):** Full access to `/owner`, `/owner/closeout`, menu pricing edits, and WhatsApp campaign triggers.
 
@@ -13,8 +13,9 @@
 - Do not treat RLS as the current tenant boundary. Protect the connection string, use a dedicated least-privilege database role, and add policies if browser-side Supabase access is introduced.
 
 ## 11.3 Abuse & Spam Mitigations
-- Cloudflare Turnstile required on `POST /api/tokens`.
-- Rate limit: Max `3` orders per phone and max `60` per IP within 30 minutes. The IP limit is only a backstop, because shop Wi-Fi and mobile networks share addresses.
+- `POST /api/tokens` is open to everyone, with no security check. Unapproved orders count for nothing and expire after 30 minutes.
+- Customer sign-in: `5` wrong names per phone and `30` per IP within 15 minutes, and `30` new accounts per IP per hour.
+- Rate limit: Max `3` orders per phone and max `30` per IP within 30 minutes. The IP limit leaves room for customers sharing the shop Wi-Fi or a mobile network.
 - Meta webhook (`POST /api/webhooks/whatsapp`) verifies `X-Hub-Signature-256` HMAC before processing opt-outs.
 
 ## 11.4 Implemented server controls

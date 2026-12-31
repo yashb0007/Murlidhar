@@ -14,7 +14,7 @@ import { MenuCategory, OrderItem, PaymentMode } from '@/shared/types';
 interface NewCounterOrderSheetProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (tokenCode: string, mode: PaymentMode, paid: number, reward: number) => void;
+  onCreated: (tokenCode: string, mode: PaymentMode, paid: number, reward: number, missingAccount: boolean) => void;
 }
 
 type CategoryFilter = MenuCategory | 'ALL';
@@ -45,7 +45,7 @@ export function NewCounterOrderSheet({
   const [category, setCategory] = useState<CategoryFilter>(MENU_CATEGORIES[0] ?? 'ALL');
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [phone, setPhone] = useState('');
-  const [reward, setReward] = useState<{ stampBalance: number; rewardCapInr: number } | null>(null);
+  const [reward, setReward] = useState<{ stampBalance: number; rewardCapInr: number; customerName: string } | null>(null);
   const [busy, setBusy] = useState<PaymentMode | 'REWARD' | null>(null);
 
   const available = useMemo(() => {
@@ -90,7 +90,7 @@ export function NewCounterOrderSheet({
       const token = await createWalkInOrder(orderItems, mode, phone, reward !== null);
       if (!token) return;
       const applied = token.rewardAppliedInr ?? 0;
-      onCreated(token.tokenCode, mode, token.totalInr - applied, applied);
+      onCreated(token.tokenCode, mode, token.totalInr - applied, applied, phone !== '' && !token.hasAccount);
       setSelected({});
       setPhone('');
       setReward(null);
@@ -123,12 +123,13 @@ export function NewCounterOrderSheet({
           setPhone(digits);
           setReward(null);
         }}
-        hint="Optional, for loyalty stamps"
+        hint="Optional. Stamps need an account with this number."
       />
       {reward ? (
-        <div className="rise-in flex items-center justify-between gap-sm rounded-sm bg-brand-tint px-md text-brand-strong">
+        <div className="rise-in flex items-center justify-between gap-sm rounded-sm bg-brand-tint px-md py-xs text-brand-strong">
           <span className="font-body text-body-sm" role="status">
             {reward.stampBalance} stamps · up to ₹{reward.rewardCapInr} off
+            <span className="block text-caption">First check that this is {reward.customerName}.</span>
           </span>
           <button type="button" disabled={busy !== null} onClick={() => setReward(null)} className="link min-h-tap">
             Remove

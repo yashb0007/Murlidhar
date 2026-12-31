@@ -31,8 +31,8 @@ CREATE FUNCTION pg_temp.balance(p_phone text) RETURNS integer LANGUAGE sql AS $$
 $$;
 
 CREATE FUNCTION pg_temp.give_stamps(p_phone text, p_count integer) RETURNS void LANGUAGE sql AS $$
-  INSERT INTO public.customers (shop_id, phone_e164)
-  SELECT id, p_phone FROM public.shops WHERE slug = 'murlidhar'
+  INSERT INTO public.customers (shop_id, phone_e164, name, account_created_at)
+  SELECT id, p_phone, 'Test', now() FROM public.shops WHERE slug = 'murlidhar'
   ON CONFLICT DO NOTHING;
   INSERT INTO public.stamp_ledger (shop_id, customer_id, delta, reason)
   SELECT shop_id, id, 1, 'TEST' FROM public.customers, generate_series(1, p_count)
@@ -113,20 +113,21 @@ BEGIN
   PERFORM pg_temp.check_that((SELECT contact_phone_e164 = '+916000999099' AND customer_id IS NULL FROM public.orders WHERE id = v_order)
       AND NOT EXISTS (SELECT 1 FROM public.customers WHERE phone_e164 = '+916000999099'),
     'an online order keeps the typed phone without creating a customer');
-  PERFORM public.link_order_customer(v_order, v_staff, NULL);
-  PERFORM pg_temp.check_that((SELECT c.phone_e164 = '+916000999099' FROM public.orders o JOIN public.customers c ON c.id = o.customer_id WHERE o.id = v_order),
-    'confirming without a number saves the typed phone as the customer');
+  PERFORM pg_temp.check_raises(
+    format('SELECT public.link_order_customer(%L, %L, NULL)', v_order, v_staff),
+    'ACCOUNT_REQUIRED', 'staff cannot link a number that has no account');
   PERFORM public.link_order_customer(v_order, v_staff, '+916000999004');
   v_result := public.approve_counter_order(v_order, v_staff, 'CASH', false, true);
   PERFORM pg_temp.check_that((v_result->>'paidInr')::int = 100 AND pg_temp.balance('+916000999004') = 1,
     'a linked online order can redeem the reward');
-  PERFORM pg_temp.check_that((SELECT count(*) = 2 AND bool_and(payload_json::text !~ '9004|9099') FROM public.audit_events
+  PERFORM pg_temp.check_that((SELECT count(*) = 1 AND bool_and(payload_json::text !~ '9004|9099') FROM public.audit_events
       WHERE entity_id = v_order AND action = 'LINK_CUSTOMER'),
     'linking is audited without the phone number');
   PERFORM pg_temp.check_raises(
     format('SELECT public.link_order_customer(%L, %L, %L)', v_order, v_staff, '+916000999005'),
     'ORDER_EXPIRED_OR_CLOSED', 'a paid order cannot be linked to another customer');
 
+  PERFORM pg_temp.give_stamps('+916000999006', 0);
   v_order := pg_temp.online_order(v_large, '+916000999098');
   UPDATE public.orders SET expires_at = now() - interval '10 minutes' WHERE id = v_order;
   PERFORM public.link_order_customer(v_order, v_staff, '+916000999006');

@@ -71,8 +71,8 @@ BEGIN
     'a voided order is taken out of the saved closeout');
 
   -- Erasing a customer
+  PERFORM public.customer_sign_in('murlidhar', '+919876500005', 'Meera', 'home', 'erase-session');
   v_order := (pg_temp.online_order('+919876500005', v_poha, 'home')->>'orderId')::uuid;
-  PERFORM public.link_order_customer(v_order, v_cashier, NULL);
   v_result := public.erase_customer(v_owner, '+919876500005');
   PERFORM pg_temp.check_that(v_result = '{"found": true, "orders": 2}', 'erasing finds linked and unlinked orders');
   PERFORM pg_temp.check_that(
@@ -82,6 +82,8 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM private.rate_limit_buckets WHERE bucket_key LIKE '%9876500005%'),
     'the number is gone from every table');
   PERFORM pg_temp.check_that(public.erase_customer(v_owner, '+919876500005')->>'found' = 'false', 'erasing again finds nothing');
+  PERFORM pg_temp.check_that(public.customer_account('erase-session') IS NULL, 'erasing signs the customer out');
+  PERFORM public.customer_sign_in('murlidhar', '+919876500005', 'Someone', 'home', 'new-session');
   PERFORM pg_temp.check_that(
     (public.create_walk_in_order('murlidhar', v_cashier, '+919876500005', '[{"menuItemId":"special-thali","qty":1}]', 'CASH')->>'stampDelta')::integer = 1,
     'the same number can start again as a new customer');

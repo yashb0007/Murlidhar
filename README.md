@@ -9,14 +9,14 @@ Mobile-first ordering and staff operations for Murlidhar Taste of Indore.
 - `src/backend/` - API handlers and server-only services.
 - `src/shared/` - Shared menu data and domain types.
 - `database/supabase/` - Supabase config, migrations, and seed data.
-- `docs/` - Product, setup, API, database, and operations documentation.
-- `docs/reference/` - Architecture and design source material.
-- `docs/archive/` - Preserved documentation snapshots.
+- `database/tests/` - PostgreSQL and RPC tests.
+- `docs/` - Documentation grouped by purpose: product, design, architecture, database, API, setup, testing, security, integrations, and operations.
+- `docs/reference/` - Original architecture and design source material.
 - `scripts/` - Local project utilities.
 
 ## Getting started
 
-See `docs/9. Setup.md` for environment variables, Supabase setup, and staff provisioning.
+See [docs/setup/SETUP.md](./docs/setup/SETUP.md) for environment variables, Supabase setup, and staff provisioning.
 
 ```powershell
 npm install

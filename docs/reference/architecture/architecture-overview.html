@@ -369,7 +369,7 @@ pre {
         <p><strong>Hater Attack:</strong> A bot floods <span class="code-inline">POST /api/tokens</span> to spam the cashier screen with 500 fake tokens, guesses sequential token URLs, or two cashier tabs tap Approve at the exact same millisecond.</p>
       </div>
       <div class="pass-fix">
-        <p><strong>V3 Fix:</strong> Gate token creation with Cloudflare Turnstile + IP/phone rate limits (max 3 active pending tokens per phone), use non-guessable UUIDv4 in <span class="code-inline">/token/[uuid]</span>, and lock rows with <span class="code-inline">SELECT ... FOR UPDATE NOWAIT</span> inside Postgres.</p>
+        <p><strong>V3 Fix:</strong> Apply IP/phone rate limits (max 3 active pending tokens per phone), use non-guessable UUIDv4 in <span class="code-inline">/token/[uuid]</span>, and lock rows with <span class="code-inline">SELECT ... FOR UPDATE NOWAIT</span> inside Postgres.</p>
       </div>
     </div>
 
@@ -528,7 +528,7 @@ pre {
         <tr>
           <td><span class="code-inline">/</span></td>
           <td>Customer</td>
-          <td>Time-aware menu tabs (<em>Breakfast</em> 7:00–11:30 AM, <em>Thalis &amp; Main Course</em> after). Live cart bar shows stamp threshold progress (<em>"₹80 — add ₹20 to earn 1 stamp"</em>). Turnstile-protected submit.</td>
+          <td>Time-aware menu tabs (<em>Breakfast</em> 7:00–11:30 AM, <em>Thalis &amp; Main Course</em> after). Live cart bar shows stamp threshold progress (<em>"₹80 — add ₹20 to earn 1 stamp"</em>). Public order submit.</td>
         </tr>
         <tr>
           <td><span class="code-inline">/token/[uuid]</span></td>
@@ -536,9 +536,9 @@ pre {
           <td>Shows <span class="code-inline">#M-104</span>, a scannable token QR for the cashier, itemized ₹ total, and live 30:00 countdown. Subscribes via Supabase Realtime to flip instantly on approval or rejection.</td>
         </tr>
         <tr>
-          <td><span class="code-inline">/card</span></td>
+          <td><span class="code-inline">/account</span></td>
           <td>Customer</td>
-          <td>Displays active stamps (0–5), ₹50 reward voucher when unlocked, tap-to-call (<a href="tel:+919561845472">+91 95618 45472</a>), and decoupled <a href="https://share.google/CcPtltjmIQ6ZlYMM4" target="_blank" rel="noopener noreferrer">Google Maps link</a>.</td>
+          <td>Displays active stamps (0–5), ₹50 reward voucher when unlocked, and signed-in customer account details.</td>
         </tr>
         <tr>
           <td><span class="code-inline">/counter</span></td>
@@ -573,7 +573,7 @@ pre {
       <tbody>
         <tr>
           <td><span class="code-inline">POST /api/tokens</span></td>
-          <td>Public + Turnstile + max 3 active/phone</td>
+          <td>Public + max 3 active/phone</td>
           <td>Validates cart via Zod, fetches live <span class="code-inline">menu_items.price_inr</span>, computes <span class="code-inline">total_inr</span>, generates daily <span class="code-inline">#M-xxx</span> + UUIDv4, sets <span class="code-inline">expires_at = now() + 30m</span>.</td>
         </tr>
         <tr>
@@ -690,7 +690,7 @@ pre {
 
         <rect x="14" y="24" width="154" height="72" fill="none" stroke="#0F172A" stroke-width="1.5"/>
         <text x="91" y="52" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Customer PWA</text>
-        <text x="91" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">Turnstile · 30m QR</text>
+        <text x="91" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#475569">30m token</text>
 
         <rect x="14" y="124" width="154" height="72" fill="none" stroke="#2563EB" stroke-width="1.5"/>
         <text x="91" y="152" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="600" fill="#1E3A8A">Counter / Owner</text>

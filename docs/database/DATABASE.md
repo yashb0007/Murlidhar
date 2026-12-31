@@ -37,6 +37,7 @@ CREATE TABLE customers (
   shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   phone_e164 TEXT, -- NULL only after erase_customer()
   name TEXT,
+  account_created_at TIMESTAMPTZ, -- NULL until the customer creates an account
   opt_in_whatsapp BOOLEAN NOT NULL DEFAULT false,
   visit_count INT NOT NULL DEFAULT 0,
   last_visit_at TIMESTAMPTZ,
@@ -50,8 +51,8 @@ CREATE TABLE customers (
 CREATE TABLE orders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
-  customer_id UUID REFERENCES customers(id), -- set once a cashier confirms the phone
-  contact_phone_e164 TEXT, -- typed with an online order, unverified
+  customer_id UUID REFERENCES customers(id), -- set only when the phone has an account
+  contact_phone_e164 TEXT, -- the number given with the order, unverified
   token_code TEXT NOT NULL, -- e.g. #M-104, then #M-1000 and up
   client_request_id UUID, client_request_hash TEXT, -- stop a retried walk-in charging twice
   items_json JSONB NOT NULL,
@@ -135,8 +136,9 @@ CREATE TABLE audit_events (
 - `private.rate_limit_buckets` is an internal auxiliary table for the documented order and sign-in limits.
 - A saved `daily_closeouts` row follows later approvals and voids for that day through a trigger on `orders`.
 - `erase_customer` removes a customer's personal data. Never put phone numbers in `audit_events`: it cannot be edited later.
-- Walk-in orders may have no customer. Customer orders store server-priced item snapshots; client-supplied prices are never trusted.
+- `customer_sign_in` creates an account or signs in to one, and `customer_sessions` holds a SHA-256 hash of each session token. Stamps and order counts belong to accounts only.
+- Orders without an account have no customer. Customer orders store server-priced item snapshots; client-supplied prices are never trusted.
 - `approve_counter_order` handles ordinary approvals, revivals, and optional reward use in one transaction. Reward stamps are deducted only on approval; visits update on every paid order and earned stamps follow the ₹100 and four-hour rules.
 - Ledger and audit rows are protected by append-only triggers. The API connects through the server-only `DATABASE_URL`. Supabase's `anon` and `authenticated` roles have no access to any table or function.
 - Staff PINs are stored as bcrypt hashes and peppered HMAC lookup hashes; sessions are opaque random tokens stored only as SHA-256 hashes.
-- Apply locally with `npm run db:start` and `npm run db:migrate` as described in `9. Setup.md`.
+- Apply locally with `npm run db:start` and `npm run db:migrate` as described in [../setup/SETUP.md](../setup/SETUP.md).

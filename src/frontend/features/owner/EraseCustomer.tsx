@@ -38,7 +38,7 @@ export function EraseCustomer() {
       <div className="lg:col-span-7">
         <h2 className="font-h2 text-h3 text-ink">Delete a customer&apos;s data</h2>
         <p className="mt-xs font-body text-body-sm text-muted">
-          Removes their number and stamps for good. Bills stay in your totals without the number.
+          Removes their account, number and stamps for good. Bills stay in your totals without the number.
         </p>
       </div>
       <div className="flex flex-col gap-sm lg:col-span-5">

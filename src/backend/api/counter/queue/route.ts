@@ -49,8 +49,8 @@ export async function GET(request: Request) {
     );
     const customerIds = [...new Set(orders.flatMap((order) => order.customer_id ? [order.customer_id] : []))];
     const { rows: customers } = customerIds.length
-      ? await query<{ id: string; phone_e164: string | null }>(
-        'SELECT id, phone_e164 FROM public.customers WHERE id = ANY($1::uuid[])',
+      ? await query<{ id: string; name: string | null; phone_e164: string | null }>(
+        'SELECT id, name, phone_e164 FROM public.customers WHERE id = ANY($1::uuid[])',
         [customerIds]
       )
       : { rows: [] };
@@ -71,6 +71,7 @@ export async function GET(request: Request) {
         approvedAt: order.approved_at,
         createdAt: order.created_at,
         phoneLast4: customerById.get(order.customer_id ?? '')?.phone_e164?.slice(-4) ?? null,
+        customerName: customerById.get(order.customer_id ?? '')?.name ?? null,
         contactPhoneLast4: order.contact_phone_last4,
       }));
 

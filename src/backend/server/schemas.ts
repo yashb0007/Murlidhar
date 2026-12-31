@@ -16,9 +16,9 @@ export const menuOrderItemsSchema = z
   });
 
 export const createTokenSchema = z.object({
-  phone: z.string().min(10).max(16),
+  // Left out by a signed-in customer.
+  phone: z.string().min(10).max(16).optional(),
   items: menuOrderItemsSchema,
-  turnstileToken: z.string().min(1),
 });
 
 export const paymentModeSchema = z.enum(['CASH', 'COUNTER_UPI']);

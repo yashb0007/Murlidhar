@@ -28,6 +28,7 @@ interface ApiTokenResponse {
   expiresAt: string;
   approvedAt?: string;
   createdAt: string;
+  customerName?: string | null;
   phoneLast4?: string | null;
   contactPhoneLast4?: string | null;
 }
@@ -47,6 +48,7 @@ interface RewardQuote {
 interface WalkInRewardQuote {
   stampBalance: number;
   rewardCapInr: number;
+  customerName: string;
 }
 
 interface MurlidharState {
@@ -63,10 +65,8 @@ interface MurlidharState {
   removeFromCart: (menuItemId: string) => void;
   setCartQty: (menuItemId: string, qty: number) => void;
   clearCart: () => void;
-  createToken: (params: {
-    phone: string;
-    turnstileToken: string;
-  }) => Promise<OrderToken | null>;
+  /** Leave the phone out when the customer is signed in. */
+  createToken: (params: { phone?: string }) => Promise<OrderToken | null>;
   loadToken: (id: string) => Promise<OrderToken | null>;
   loginWithPin: (pin: string, role?: StaffUser['role']) => Promise<{ ok: boolean; error?: string; staff?: StaffUser }>;
   loginWithPassword: (username: string, password: string) => Promise<{ ok: boolean; error?: string; staff?: StaffUser }>;
@@ -74,7 +74,7 @@ interface MurlidharState {
   refreshQueue: () => Promise<void>;
   quoteReward: (orderId: string) => Promise<RewardQuote | null>;
   quoteWalkInReward: (phone: string) => Promise<WalkInRewardQuote | null>;
-  linkOrderCustomer: (orderId: string, phone?: string) => Promise<boolean>;
+  linkOrderCustomer: (orderId: string, phone: string) => Promise<boolean>;
   approveToken: (tokenId: string, mode: PaymentMode, applyReward?: boolean) => Promise<ApprovalResult | null>;
   rejectToken: (tokenId: string, reason?: string) => Promise<boolean>;
   adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<boolean>;
@@ -102,6 +102,7 @@ function toOrderToken(token: ApiTokenResponse): OrderToken {
     tokenCode: token.tokenCode,
     items: token.items,
     totalInr: token.totalInr,
+    customerName: token.customerName,
     phoneLast4: token.phoneLast4,
     contactPhoneLast4: token.contactPhoneLast4,
     rewardAppliedInr: token.rewardAppliedInr,
@@ -249,10 +250,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     }
   }, [reportError]);
 
-  const createToken: MurlidharState['createToken'] = async ({
-    phone,
-    turnstileToken,
-  }) => {
+  const createToken: MurlidharState['createToken'] = async ({ phone }) => {
     try {
       const result = await apiRequest<{
         orderId: string;
@@ -266,7 +264,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
           items: Object.entries(cart)
             .filter(([, qty]) => qty > 0)
             .map(([menuItemId, qty]) => ({ menuItemId, qty })),
-          turnstileToken,
         }),
       });
       const items = Object.entries(cart)
@@ -367,7 +364,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const linkOrderCustomer = async (orderId: string, phone?: string) => {
+  const linkOrderCustomer = async (orderId: string, phone: string) => {
     try {
       await apiRequest(`/api/counter/tokens/${encodeURIComponent(orderId)}/customer`, {
         method: 'PUT',
@@ -454,6 +451,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
         totalInr: number;
         rewardAppliedInr: number;
         paymentMode: PaymentMode;
+        hasAccount: boolean;
       }>('/api/counter/walk-in', {
         method: 'POST',
         body: JSON.stringify({
@@ -472,6 +470,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
         items,
         totalInr: result.totalInr,
         rewardAppliedInr: result.rewardAppliedInr,
+        hasAccount: result.hasAccount,
         status: 'APPROVED_PAID',
         paymentMode: result.paymentMode,
         createdAt: new Date().toISOString(),

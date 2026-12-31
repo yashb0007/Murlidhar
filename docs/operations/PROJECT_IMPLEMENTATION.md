@@ -13,9 +13,9 @@
 
 ## Phase 2 (Week 2): Customer Menu, Counter Order & Stamp Card
 - Build `/` with time-of-day category sorting and ₹100 stamp progress bar in the cart.
-- Integrate Cloudflare Turnstile on `POST /api/tokens`.
+- Limit `POST /api/tokens` per phone and IP; orders count only after staff approval.
 - Build `/token/[uuid]` to show the order number and payment/status instructions without a countdown or QR.
-- Keep `/card` as loyalty verification information until customer phone verification is implemented.
+- Build `/account`: sign in with name and phone, and show the number of approved orders and stamps.
 
 ## Phase 3 (Week 3): Cashier Counter Console & EOD Closeout
 - Build `/counter` with an order queue, order-number search, `+/-` item adjust, `Approve Cash`, `Approve UPI`, `Reject`, and `Revive (<60m)`.

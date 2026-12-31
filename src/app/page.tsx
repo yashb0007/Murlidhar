@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Award, Phone, Search } from 'lucide-react';
+import { Phone, Search, User } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { MENU_CATEGORIES, SHOP_INFO } from '@/shared/menu-data';
 import { MenuCategory } from '@/shared/types';
@@ -78,8 +78,8 @@ export default function CustomerMenuPage() {
             <p className="truncate font-body text-caption text-brand-tint">{SHOP_INFO.tagline}</p>
           </div>
           <div className="-mr-sm flex shrink-0">
-            <Link href="/card" aria-label="Loyalty card" className="icon-btn text-surface hover:bg-brand-strong focus-visible:outline-surface">
-              <Award className="h-5 w-5" />
+            <Link href="/account" aria-label="Account and stamps" className="icon-btn text-surface hover:bg-brand-strong focus-visible:outline-surface">
+              <User className="h-5 w-5" />
             </Link>
             <a href={SHOP_INFO.phoneHref} aria-label={`Call ${SHOP_INFO.phone}`} className="icon-btn text-surface hover:bg-brand-strong focus-visible:outline-surface">
               <Phone className="h-5 w-5" />
@@ -167,6 +167,9 @@ export default function CustomerMenuPage() {
         )}
 
         <footer className="flex flex-wrap items-center justify-center gap-x-lg font-body text-caption text-muted">
+          <a href={SHOP_INFO.mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-tap items-center hover:text-ink hover:underline">
+            Google Maps
+          </a>
           {[
             ['/menu/browse', 'Menu as a list'],
             ['/privacy', 'Privacy'],

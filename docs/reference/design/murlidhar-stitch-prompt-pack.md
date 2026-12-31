@@ -156,7 +156,6 @@ Content:
 4. Form: "Mobile number" input with a fixed "+91" prefix, 16px text, numeric keypad hint. Under it a 13px helper: "Your stamps are saved to this number."
 5. Optional "Name (for the counter)" input.
 6. Checkbox, UNCHECKED by default: "Send me offers on WhatsApp (about 1 a month). Stop anytime." Below it a text link "How we use your number".
-7. A small box placeholder labelled "Security check" (Cloudflare Turnstile widget area, 65px high).
 8. Full-width cobalt button: "Get my token" (56px). Under it in 13px muted text: "You'll pay ₹120 by Cash or UPI at the counter. No online payment."
 
 Do not add payment methods, card fields or address fields.

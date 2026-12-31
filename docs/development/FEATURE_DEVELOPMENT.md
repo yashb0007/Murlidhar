@@ -5,9 +5,10 @@
 - Tag each item with `meal_window`: `'breakfast'` (07:00–11:30), `'main_course'` (11:30–23:00), or `'all_day'`.
 
 ## 10.2 Customer Identity and Loyalty
-- The phone typed with an online order is saved on the order as unverified. Link it to a customer profile only when a cashier confirms it in person, and never expose stamp balances/history publicly.
+- Anyone can order. An order counts for an account when its number has one, and only after staff approve it.
+- Account sign-in is only a name and phone number, so `/account` must never show or allow more than the order and stamp counts. Add a code by SMS or WhatsApp before showing anything else there.
 - Do not infer stamp eligibility from the cart total; the database decides from the final paid amount, reward discount, stamp cap, and cooldown.
-- Loyalty enrollment happens at the counter, through a walk-in order or by confirming the phone on an online order.
+- Customers create their own account on `/account`. Staff can link an order to an account but cannot create one. Check who the customer is before giving a reward.
 
 ## 10.3 Cashier Item Adjustment Flow
 - Before tapping `Approve Cash` or `Approve UPI`, the cashier can tap `Adjust items` on any `PENDING_COUNTER_PAY` token.

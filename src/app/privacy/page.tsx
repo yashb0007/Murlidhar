@@ -20,18 +20,18 @@ export default function PrivacyPage() {
         <section className="card p-lg flex flex-col gap-lg font-body text-body text-ink-2">
           <div>
             <h2 className="font-h2 text-h3 text-ink mb-xs">What we collect</h2>
-            <p>Online orders store the items, token details and the phone number you enter. If you confirm that number with the cashier, or give it for a walk-in order, we also keep a loyalty record with your visits and stamps.</p>
+            <p>Orders store the items, order number and the phone number you give. If you create an account, we also keep your name, your approved orders and your stamps.</p>
           </div>
           <div>
             <h2 className="font-h2 text-h3 text-ink mb-xs">Why we collect it</h2>
             <p>
-              To create your 30-minute counter token, help the cashier find your order, limit spam orders, and give you stamps. We do not send WhatsApp offers unless you opt in, and opt-in is not currently available.
+              To create your 30-minute order, help the counter find it, limit spam orders, and give you stamps. Signing in needs only your name and number, so your account shows only how many orders and stamps you have. We do not send WhatsApp offers unless you opt in, and opt-in is not currently available.
             </p>
           </div>
           <div>
             <h2 className="font-h2 text-h3 text-ink mb-xs">How long we keep it</h2>
             <p>
-              Tokens expire after 30 minutes, but the order and its phone number remain in the shop database, as do visit and stamp records. Call us and we will delete your number, visits and stamps. Past bills stay without your number.
+              Tokens expire after 30 minutes, but the order and its phone number remain in the shop database, as do visit and stamp records. Call us and we will delete your account, number and stamps. Past bills stay without your number.
             </p>
           </div>
           <div>

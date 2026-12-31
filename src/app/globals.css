@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  --font-space-grotesk: "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-inter: "Segoe UI", Arial, sans-serif;
   --radius-lg: 14px; /* cards, sheets, dialogs */
   --radius-md: 10px; /* buttons, inputs, compact rows */
   /* inner = max(outer - border - padding, outer / 2) */

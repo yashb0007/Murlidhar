@@ -8,7 +8,7 @@
 
 ## 13.2 Google Maps & Review Flow
 - **Shop Listing URL:** `https://share.google/CcPtltjmIQ6ZlYMM4`
-- **Policy Compliance:** Unlock the 5th-stamp ₹50 reward unconditionally on approval. Display the Google Maps review button separately on `/card` so rewards are never gated behind reviews.
+- **Policy Compliance:** Unlock the 5th-stamp ₹50 reward unconditionally on approval. Display the Google Maps review button separately from the stamp card so rewards are never gated behind reviews.
 
 ## 13.3 Click-to-Call Takeaway
-- Wire `tel:+919561845472` into the menu header and stamp card footer for direct phone orders.
+- Wire `tel:+919561845472` into the menu header for direct phone orders.

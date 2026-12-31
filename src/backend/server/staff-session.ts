@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 
 export const STAFF_SESSION_COOKIE = 'toi_staff_session';
 
-export function hashStaffSession(token: string) {
+export function hashSession(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
 

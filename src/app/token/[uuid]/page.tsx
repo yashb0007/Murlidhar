@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Info, Phone, XCircle } from 'lucide-react';
+import { useCustomer } from '@/frontend/features/customer/useCustomer';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { SHOP_INFO } from '@/shared/menu-data';
 import { OrderToken } from '@/shared/types';
@@ -75,6 +76,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 export default function TokenPage() {
   const params = useParams<{ uuid: string }>();
   const { loadToken } = useMurlidhar();
+  const { customer } = useCustomer();
   const [token, setToken] = useState<OrderToken | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -143,7 +145,7 @@ export default function TokenPage() {
           {!paid && !closed && !expired && (
             <>
               <p className="font-h2 text-h2 text-ink">Pay ₹{toPay} at the counter</p>
-              <p className="font-body text-body-sm text-muted">Show this number. Cash or UPI.</p>
+              <p className="font-body text-body-sm text-muted">Show this number. Your order goes ahead once the counter approves it.</p>
             </>
           )}
         </div>
@@ -205,9 +207,11 @@ export default function TokenPage() {
         </p>
       </section>
 
-      {!paid && !closed && (
+      {!paid && !closed && customer === null && (
         <p className="text-center font-body text-caption text-muted">
-          Confirm your mobile number with the cashier to collect stamps.
+          Want a stamp for this order?{' '}
+          <Link href="/account" className="underline underline-offset-2">Create an account</Link>{' '}
+          with the same number before you pay.
         </p>
       )}
     </Frame>

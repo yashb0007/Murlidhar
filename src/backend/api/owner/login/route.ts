@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { readJson, serverErrorResponse } from '@/backend/server/api-response';
 import { callDatabaseFunction } from '@/backend/server/postgres';
 import { readLoginGuard, TOO_MANY_ATTEMPTS } from '@/backend/server/login-guard';
-import { hashStaffSession, staffSessionCookie } from '@/backend/server/staff-session';
+import { hashSession, staffSessionCookie } from '@/backend/server/staff-session';
 
 const loginSchema = z.object({
   username: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/),
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       passwordMaterial,
       guard.ipHash,
       guard.hash(username),
-      hashStaffSession(sessionToken),
+      hashSession(sessionToken),
       guard.deviceHash,
     ]);
 

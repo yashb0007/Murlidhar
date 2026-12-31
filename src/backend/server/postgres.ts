@@ -1,5 +1,5 @@
 import 'server-only';
-import { Pool, type QueryResult, type QueryResultRow } from 'pg';
+import { Pool, type QueryResultRow } from 'pg';
 import { databaseConfig } from '@/backend/server/database-config.mjs';
 
 const DATABASE_FUNCTIONS = [
@@ -24,13 +24,16 @@ const DATABASE_FUNCTIONS = [
   'create_owner_password_session',
   'provision_owner_user',
   'erase_customer',
+  'customer_sign_in',
+  'customer_account',
+  'customer_sign_out',
 ] as const;
 
 type DatabaseFunction = (typeof DATABASE_FUNCTIONS)[number];
 
 let pool: Pool | undefined;
 
-export function getPostgresPool() {
+function getPostgresPool() {
   if (pool) return pool;
 
   pool = new Pool({
@@ -43,10 +46,15 @@ export function getPostgresPool() {
   return pool;
 }
 
-export function query<Row extends QueryResultRow = QueryResultRow>(
+export async function query<Row extends QueryResultRow = QueryResultRow>(
   text: string,
   values: unknown[] = []
-): Promise<QueryResult<Row>> {
+): Promise<{ rows: Row[] }> {
+  // Set by npm run dev:mock. Production builds drop this branch and the mock code with it.
+  if (process.env.NODE_ENV !== 'production' && process.env.MOCK_API === 'true') {
+    const { getMockDatabase } = await import('@/backend/server/mock-database');
+    return (await getMockDatabase()).query<Row>(text, values);
+  }
   return getPostgresPool().query<Row>(text, values);
 }
 

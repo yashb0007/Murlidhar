@@ -18,14 +18,14 @@ Shared components in `src/frontend/components/ui/`: `GlideTabs` (spring pill), `
 1. **Menu & Cart (`/`):**
    - Sticky top bar: **Murlidhar Taste Of Indore** · *"Shuddh Bhi.. Swaad Bhi.."* · Tap-to-call `+91 95618 45472`.
    - Sticky category filter: *Breakfast*, *Thalis*, *Rice & Comfort Combos*, *Dal*, *Veg*, *Punjabi Specials*, *Indian Breads*, *Desserts & Beverages*.
-   - Sticky bottom cart bar: Appears with the first item and shows item count and `₹ Total`; do not promise stamps for an unverified online order.
+   - Sticky bottom cart bar: Appears with the first item and shows item count and `₹ Total`; do not promise stamps for an order that is not approved yet.
 2. **Order Status Screen (`/token/[uuid]`):**
    - Hero block: Large order number (for example `#M-104`) to show to the cashier.
    - Clear instruction: *"Pay ₹185 at the counter"*, with connected steps: Order placed, Pay at counter, Paid.
    - Expired orders display their status; no countdown or order QR is shown.
    - Polled status banner: Automatically updates to green **Payment Approved** or red **Rejected / Expired**. Stamp eligibility is confirmed after payment.
-3. **Loyalty Information (`/card`):**
-   - Explain that stamp balances and visit history require verified phone ownership; provide shop contact details without exposing customer data.
+3. **Account (`/account`):**
+   - Sign in with name and phone number; the first time creates the account. Show the number of approved orders, the stamps out of 5, and nothing else.
 
 ## 2.3 Cashier Console (`/counter`)
 - Designed for one-handed mobile/tablet use during 8:30 AM Poha rush.

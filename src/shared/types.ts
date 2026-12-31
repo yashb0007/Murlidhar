@@ -40,8 +40,10 @@ export interface OrderItem {
 export interface OrderToken {
   id: string; // UUIDv4
   tokenCode: string; // e.g. #M-104
-  phoneLast4?: string | null; // confirmed loyalty customer
-  contactPhoneLast4?: string | null; // typed with the online order, not confirmed
+  customerName?: string | null; // the account this order counts for
+  phoneLast4?: string | null; // the number on that account
+  contactPhoneLast4?: string | null; // typed with the order, may have no account
+  hasAccount?: boolean;
   items: OrderItem[];
   totalInr: number;
   rewardAppliedInr?: number;

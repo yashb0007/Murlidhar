@@ -182,6 +182,7 @@ export default function CloseoutPage() {
                     <span className="text-muted">₹</span>
                     <input
                       id="opening-float"
+                      disabled={!summary}
                       type="number"
                       inputMode="numeric"
                       min={0}
@@ -206,6 +207,7 @@ export default function CloseoutPage() {
                   <span className="text-muted">₹</span>
                   <input
                     id="counted-cash"
+                    disabled={!summary}
                     type="number"
                     inputMode="numeric"
                     min={0}
@@ -232,6 +234,7 @@ export default function CloseoutPage() {
                   <span className="text-muted">₹</span>
                   <input
                     id="upi-received"
+                    disabled={!summary}
                     type="number"
                     inputMode="numeric"
                     min={0}

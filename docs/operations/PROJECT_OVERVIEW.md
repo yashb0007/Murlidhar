@@ -1,4 +1,4 @@
-# 7. Murlidhar Taste Of Indore — Ordering & Retention Web App
+# Murlidhar Taste Of Indore — Ordering & Retention Web App
 
 A counter-verified ordering and 5-stamp loyalty web app built for **Murlidhar Taste Of Indore** (*"Shuddh Bhi.. Swaad Bhi.."*).
 
@@ -13,4 +13,4 @@ A counter-verified ordering and 5-stamp loyalty web app built for **Murlidhar Ta
 - **Margin-Safe Loyalty:** ₹100 minimum bill per stamp (4-hour cooldown), 5th-stamp reward capped at ₹50.
 - **Compliant Win-Back & EOD Closeout:** 21-day WhatsApp Cloud API re-engagement for 2+ visit regulars and nightly Cash/UPI drawer reconciliation.
 
-See `docs/9. Setup.md` to run locally and `docs/8. Project Implementation.md` for the build sequence.
+See [../setup/SETUP.md](../setup/SETUP.md) to run locally and [PROJECT_IMPLEMENTATION.md](./PROJECT_IMPLEMENTATION.md) for the build sequence.

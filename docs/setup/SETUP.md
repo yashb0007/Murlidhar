@@ -3,8 +3,18 @@
 ## 9.1 Prerequisites
 - Node.js 20+ and npm
 - Docker Desktop for the local PostgreSQL database
-- Cloudflare Turnstile site/secret keys
 - Meta Developer App with WhatsApp Business Cloud API access
+
+### Mock mode, with nothing to set up
+```powershell
+npm ci
+npm run dev:mock
+```
+
+This runs the real API routes and migrations on an in-memory PostgreSQL with sample
+orders. It needs no Docker, `.env.local`, keys or internet. The sign-ins are printed at the start, and all data is cleared when you stop it.
+It ignores `DATABASE_URL`, so it cannot touch Supabase. Mock mode does not exist in
+production builds.
 
 ## 9.2 Local database and app
 ```powershell
@@ -26,7 +36,7 @@ The current third-party photo credits are available at `/image-credits`.
 
 Set `STAFF_PIN_PEPPER`, `OWNER_PASSWORD_PEPPER`, and `RATE_LIMIT_PEPPER` in
 `.env.local` to separate random secrets of at least 32 characters. Keep them
-server-only; never prefix them with `NEXT_PUBLIC_`. Fill the Turnstile, cron,
+server-only; never prefix them with `NEXT_PUBLIC_`. Fill the cron
 and WhatsApp secrets before enabling those integrations.
 
 For local testing only, seed the test accounts:
@@ -38,8 +48,7 @@ npm run db:seed-test-users
 The local counter login in development offers Staff and Owner selection. Use staff PIN
 `1234` or owner PIN `9999`; the customer order form pre-fills `9876543210`.
 These test accounts can only be seeded into a loopback database, and owner PIN
-login is rejected in production. Turnstile verification is still required for
-customer orders.
+login is rejected in production.
 
 Create the initial owner from a trusted local shell by setting
 `OWNER_DISPLAY_NAME`, `OWNER_USERNAME`, and `OWNER_PASSWORD` in `.env.local`,
@@ -65,6 +74,7 @@ production.
 ## 9.3 Backend routes
 - `GET /api/menu?shop=murlidhar`
 - `POST /api/tokens` and `GET /api/tokens/{uuid}`
+- `GET`, `POST` and `DELETE /api/account`
 - `GET /api/counter/queue`
 - `POST /api/counter/tokens/{id}/approve`, `/reject`, `/revive`; `PATCH .../adjust`
 - `POST /api/counter/walk-in` and `/api/counter/rewards/quote`
@@ -74,8 +84,7 @@ production.
 - `GET/POST /api/webhooks/whatsapp`
 
 Staff routes verify the HttpOnly session cookie and active role server-side.
-Customer order creation validates Turnstile and recomputes prices inside
-PostgreSQL. Approval, reward redemption, audit writes, and stamp updates run
+Customer order creation recomputes prices inside PostgreSQL. Approval, reward redemption, audit writes, and stamp updates run
 transactionally in database functions.
 
 ## 9.4 Supabase-hosted PostgreSQL

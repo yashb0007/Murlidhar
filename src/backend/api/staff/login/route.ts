@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { readJson, serverErrorResponse } from '@/backend/server/api-response';
 import { callDatabaseFunction } from '@/backend/server/postgres';
 import { readLoginGuard, TOO_MANY_ATTEMPTS } from '@/backend/server/login-guard';
-import { hashStaffSession, staffSessionCookie } from '@/backend/server/staff-session';
+import { hashSession, staffSessionCookie } from '@/backend/server/staff-session';
 
 const loginSchema = z.object({
   pin: z.string().regex(/^\d{4}$/),
@@ -54,8 +54,8 @@ export async function POST(request: Request) {
     }>(
       parsed.data.role === 'OWNER' ? 'create_local_test_staff_session' : 'create_staff_pin_session',
       parsed.data.role === 'OWNER'
-        ? [pinMaterial, parsed.data.role, guard.ipHash, hashStaffSession(sessionToken)]
-        : [pinMaterial, guard.ipHash, hashStaffSession(sessionToken), guard.deviceHash]
+        ? [pinMaterial, parsed.data.role, guard.ipHash, hashSession(sessionToken)]
+        : [pinMaterial, guard.ipHash, hashSession(sessionToken), guard.deviceHash]
     );
     if (!result?.ok || !result.staff) {
       return NextResponse.json(

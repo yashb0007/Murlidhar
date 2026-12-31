@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { resolveStaffSessionToken } from '@/backend/server/staff-auth';
-import { hashStaffSession, readStaffSessionToken, staffSessionCookie } from '@/backend/server/staff-session';
+import { hashSession, readStaffSessionToken, staffSessionCookie } from '@/backend/server/staff-session';
 import { callDatabaseFunction } from '@/backend/server/postgres';
 import { serverErrorResponse } from '@/backend/server/api-response';
 
@@ -29,7 +29,7 @@ export async function DELETE(request: Request) {
 
   if (token) {
     try {
-      await callDatabaseFunction<null>('revoke_staff_session', [hashStaffSession(token)]);
+      await callDatabaseFunction<null>('revoke_staff_session', [hashSession(token)]);
     } catch (error) {
       return serverErrorResponse(error);
     }

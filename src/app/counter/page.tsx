@@ -135,7 +135,7 @@ export default function CounterPage() {
       const result = await approveToken(token.id, mode, rewardQuote !== null);
       if (!result) return;
       const reward = result.rewardAppliedInr > 0 ? ` · ₹${result.rewardAppliedInr} reward` : '';
-      const stamp = result.stampDelta === 1 ? '+1 stamp' : 'Visit counted';
+      const stamp = result.stampDelta === 1 ? '+1 stamp' : token.phoneLast4 ? 'Order counted' : 'No account, no stamp';
       showToast(`${token.tokenCode} approved · ${mode === 'CASH' ? 'Cash' : 'UPI'} ₹${result.paidInr}${reward} · ${stamp}`);
       setRewardQuote(null);
     } finally {
@@ -341,14 +341,16 @@ export default function CounterPage() {
                     <LinkCustomerForm
                       key={selectedToken.id}
                       orderId={selectedToken.id}
+                      customerName={selectedToken.customerName}
                       phoneLast4={selectedToken.phoneLast4}
                       contactPhoneLast4={selectedToken.contactPhoneLast4}
                     />
                     {selectedToken.status === 'PENDING_COUNTER_PAY' && selectedToken.phoneLast4 && (
                       rewardQuote ? (
-                        <div className="rise-in flex items-center justify-between gap-sm rounded-sm bg-brand-tint px-md text-brand-strong">
+                        <div className="rise-in flex items-center justify-between gap-sm rounded-sm bg-brand-tint px-md py-xs text-brand-strong">
                           <span className="font-body text-body-sm" role="status">
                             {rewardQuote.stampBalance} stamps · ₹{rewardQuote.discountInr} off · Pay ₹{rewardQuote.toPayInr}
+                            <span className="block text-caption">First check that this is {selectedToken.customerName}.</span>
                           </span>
                           <button type="button" onClick={() => setRewardQuote(null)} className="link min-h-tap">
                             Remove
@@ -418,7 +420,7 @@ export default function CounterPage() {
                       />
                     </div>
                     <p className="pt-xs text-center font-body text-caption text-muted">
-                      Approving counts the visit and any stamp. Only the owner can void it.
+                      Approving counts the order and any stamp. Only the owner can void it.
                     </p>
                   </div>
                 )}
@@ -482,9 +484,9 @@ export default function CounterPage() {
       <NewCounterOrderSheet
         open={newOrderOpen}
         onClose={() => setNewOrderOpen(false)}
-        onCreated={(code, mode, paid, reward) =>
+        onCreated={(code, mode, paid, reward, missingAccount) =>
           showToast(
-            `${code} walk-in approved · ${mode === 'CASH' ? 'Cash' : 'UPI'} ₹${paid}${reward > 0 ? ` · ₹${reward} reward` : ''}`
+            `${code} walk-in approved · ${mode === 'CASH' ? 'Cash' : 'UPI'} ₹${paid}${reward > 0 ? ` · ₹${reward} reward` : ''}${missingAccount ? ' · No account, no stamp' : ''}`
           )
         }
       />
