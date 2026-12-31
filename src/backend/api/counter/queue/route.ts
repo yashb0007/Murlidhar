@@ -15,6 +15,7 @@ export async function GET(request: Request) {
     const { rows: orders } = await query<{
       id: string;
       customer_id: string | null;
+      contact_phone_last4: string | null;
       token_code: string;
       items_json: unknown;
       total_inr: number;
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       approved_at: Date | null;
       voided_at: Date | null;
     }>(
-      `SELECT id, customer_id, token_code, items_json, total_inr, reward_applied_inr,
+      `SELECT id, customer_id, right(contact_phone_e164, 4) AS contact_phone_last4, token_code, items_json, total_inr, reward_applied_inr,
               adjusted_note, status,
               payment_mode, expires_at, created_at, approved_at, voided_at
        FROM public.orders
@@ -48,8 +49,8 @@ export async function GET(request: Request) {
     );
     const customerIds = [...new Set(orders.flatMap((order) => order.customer_id ? [order.customer_id] : []))];
     const { rows: customers } = customerIds.length
-      ? await query<{ id: string; phone_e164: string }>(
-        'SELECT id, phone_e164 FROM public.customers WHERE id = ANY($1::uuid[])',
+      ? await query<{ id: string; name: string | null; phone_e164: string | null }>(
+        'SELECT id, name, phone_e164 FROM public.customers WHERE id = ANY($1::uuid[])',
         [customerIds]
       )
       : { rows: [] };
@@ -69,7 +70,9 @@ export async function GET(request: Request) {
         expiresAt: order.expires_at,
         approvedAt: order.approved_at,
         createdAt: order.created_at,
-        phoneLast4: customerById.get(order.customer_id ?? '')?.phone_e164.slice(-4) ?? null,
+        phoneLast4: customerById.get(order.customer_id ?? '')?.phone_e164?.slice(-4) ?? null,
+        customerName: customerById.get(order.customer_id ?? '')?.name ?? null,
+        contactPhoneLast4: order.contact_phone_last4,
       }));
 
     return NextResponse.json({ orders: queue });

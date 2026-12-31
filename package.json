@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:mock": "node scripts/dev-mock.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -13,7 +14,10 @@
     "db:migrate": "node scripts/migrate-database.mjs",
     "db:seed-test-users": "node scripts/seed-local-test-users.mjs",
     "staff:provision": "node scripts/provision-staff.mjs",
-    "owner:provision": "node scripts/provision-owner.mjs"
+    "owner:provision": "node scripts/provision-owner.mjs",
+    "owner:reset-password": "node scripts/provision-owner.mjs --reset",
+    "test": "node scripts/run-tests.mjs",
+    "check": "npm run lint && npm run typecheck && npm run build && npm test"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -24,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.23.1",

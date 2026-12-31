@@ -4,8 +4,9 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, KeyRound } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
+import { StateButton } from '@/frontend/components/ui/StateButton';
 import { SHOP_INFO } from '@/shared/menu-data';
 
 export default function OwnerLoginPage() {
@@ -33,9 +34,9 @@ export default function OwnerLoginPage() {
     <main className="min-h-screen flex items-center justify-center bg-surface-2 px-phone-gutter py-xl">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm bg-surface border border-hairline rounded-lg p-lg flex flex-col gap-md"
+        className="card flex w-full max-w-sm flex-col gap-md p-lg"
       >
-        <Link href="/" className="inline-flex items-center gap-xs text-muted font-label text-label">
+        <Link href="/" className="-my-sm inline-flex min-h-tap items-center gap-xs self-start font-label text-label text-muted hover:text-ink">
           <ArrowLeft className="w-4 h-4" />
           Customer menu
         </Link>
@@ -45,7 +46,7 @@ export default function OwnerLoginPage() {
         </div>
         {process.env.NODE_ENV === 'development' && (
           <p className="font-body text-body-sm text-muted">
-            For local PIN testing, <Link href="/counter/login" className="text-action underline">choose Owner and enter 9999</Link>.
+            For local PIN testing, <Link href="/counter/login" className="link">choose Owner and enter 9999</Link>.
           </p>
         )}
         <label className="flex flex-col gap-xs font-label text-label text-ink">
@@ -57,7 +58,7 @@ export default function OwnerLoginPage() {
             maxLength={32}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-body text-body"
+            className="field"
           />
         </label>
         <label className="flex flex-col gap-xs font-label text-label text-ink">
@@ -70,18 +71,13 @@ export default function OwnerLoginPage() {
             maxLength={128}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-body text-body"
+            className="field"
           />
         </label>
         {error && <p className="text-danger font-body text-body-sm" role="alert">{error}</p>}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="min-h-tap inline-flex items-center justify-center gap-sm rounded-md bg-action px-md text-surface font-label text-label disabled:opacity-60"
-        >
-          <KeyRound className="w-4 h-4" />
-          {submitting ? 'Signing in…' : 'Sign in'}
-        </button>
+        <StateButton type="submit" state={submitting ? 'busy' : 'idle'} busyLabel="Signing in…" className="btn-lg btn-primary w-full">
+          Sign in
+        </StateButton>
       </form>
     </main>
   );

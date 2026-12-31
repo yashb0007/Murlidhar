@@ -18,7 +18,7 @@ export function MenuItemImage({ imageUrl, name, className }: MenuItemImageProps)
         className={`${className} flex items-center justify-center bg-surface-2`}
         aria-hidden="true"
       >
-        <span className="font-h1 text-h1 text-subtle">{name.charAt(0).toUpperCase()}</span>
+        <span className="font-h2 text-h2 text-subtle">{name.charAt(0).toUpperCase()}</span>
       </div>
     );
   }
@@ -27,7 +27,7 @@ export function MenuItemImage({ imageUrl, name, className }: MenuItemImageProps)
     <Image
       src={imageUrl}
       alt=""
-      width={220}
+      width={224}
       height={160}
       loading="lazy"
       onError={() => setFailed(true)}

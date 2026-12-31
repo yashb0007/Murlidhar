@@ -1,15 +1,20 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Minus, Plus, Search, ShoppingCart, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Plus, Search, X } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
+import { GlideTabs } from '@/frontend/components/ui/GlideTabs';
+import { Modal } from '@/frontend/components/ui/Modal';
+import { PhoneField } from '@/frontend/components/ui/PhoneField';
+import { QtyStepper } from '@/frontend/components/ui/QtyStepper';
+import { StateButton } from '@/frontend/components/ui/StateButton';
 import { MENU_CATEGORIES } from '@/shared/menu-data';
 import { MenuCategory, OrderItem, PaymentMode } from '@/shared/types';
 
 interface NewCounterOrderSheetProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (tokenCode: string, mode: PaymentMode, total: number) => void;
+  onCreated: (tokenCode: string, mode: PaymentMode, paid: number, reward: number, missingAccount: boolean) => void;
 }
 
 type CategoryFilter = MenuCategory | 'ALL';
@@ -25,16 +30,23 @@ const CATEGORY_LABELS: Record<MenuCategory, string> = {
   'Indian Breads': 'Breads',
 };
 
+const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  ...MENU_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
+];
+
 export function NewCounterOrderSheet({
   open,
   onClose,
   onCreated,
 }: NewCounterOrderSheetProps) {
-  const { menuItems, createWalkInOrder } = useMurlidhar();
+  const { menuItems, createWalkInOrder, quoteWalkInReward } = useMurlidhar();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>(MENU_CATEGORIES[0] ?? 'ALL');
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [phone, setPhone] = useState('');
+  const [reward, setReward] = useState<{ stampBalance: number; rewardCapInr: number; customerName: string } | null>(null);
+  const [busy, setBusy] = useState<PaymentMode | 'REWARD' | null>(null);
 
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -44,8 +56,6 @@ export function NewCounterOrderSheet({
       return category === 'ALL' || item.category === category;
     });
   }, [category, menuItems, search]);
-
-  if (!open) return null;
 
   const orderItems: OrderItem[] = Object.entries(selected)
     .filter(([, qty]) => qty > 0)
@@ -58,6 +68,7 @@ export function NewCounterOrderSheet({
     .filter((item): item is OrderItem => item !== null);
 
   const total = orderItems.reduce((sum, item) => sum + item.priceInr * item.qty, 0);
+  const discount = reward ? Math.min(reward.rewardCapInr, total) : 0;
   const itemCount = orderItems.reduce((sum, item) => sum + item.qty, 0);
 
   const addOne = (id: string) =>
@@ -73,271 +84,229 @@ export function NewCounterOrderSheet({
     });
 
   const handleApprove = async (mode: PaymentMode) => {
-    if (orderItems.length === 0) return;
-    const token = await createWalkInOrder(orderItems, mode, phone);
-    if (!token) return;
-    onCreated(token.tokenCode, mode, token.totalInr);
-    setSelected({});
-    setPhone('');
-    onClose();
+    if (orderItems.length === 0 || busy) return;
+    setBusy(mode);
+    try {
+      const token = await createWalkInOrder(orderItems, mode, phone, reward !== null);
+      if (!token) return;
+      const applied = token.rewardAppliedInr ?? 0;
+      onCreated(token.tokenCode, mode, token.totalInr - applied, applied, phone !== '' && !token.hasAccount);
+      setSelected({});
+      setPhone('');
+      setReward(null);
+      onClose();
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const phoneField = (
-    <label className="flex flex-col gap-xs font-label text-label text-ink">
-      Customer mobile <span className="font-body text-body-sm font-normal text-muted">Optional · for loyalty stamps</span>
-      <span className="flex min-h-12 items-center gap-sm rounded-md border border-hairline bg-surface px-md">
-        <span className="font-input text-input text-muted">+91</span>
-        <input
-          type="tel"
-          inputMode="numeric"
-          maxLength={10}
-          placeholder="10-digit number"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
-          className="w-full border-0 bg-transparent p-0 font-input text-input text-ink focus:outline-none"
-        />
-      </span>
-    </label>
+  const checkReward = async () => {
+    if (busy) return;
+    setBusy('REWARD');
+    try {
+      setReward(await quoteWalkInReward(phone));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toPay = total - discount;
+
+  const phoneFields = (id: string) => (
+    <div className="flex flex-col gap-xs">
+      <PhoneField
+        id={id}
+        label="Customer mobile"
+        value={phone}
+        disabled={busy !== null}
+        onChange={(digits) => {
+          setPhone(digits);
+          setReward(null);
+        }}
+        hint="Optional. Stamps need an account with this number."
+      />
+      {reward ? (
+        <div className="rise-in flex items-center justify-between gap-sm rounded-sm bg-brand-tint px-md py-xs text-brand-strong">
+          <span className="font-body text-body-sm" role="status">
+            {reward.stampBalance} stamps · up to ₹{reward.rewardCapInr} off
+            <span className="block text-caption">First check that this is {reward.customerName}.</span>
+          </span>
+          <button type="button" disabled={busy !== null} onClick={() => setReward(null)} className="link min-h-tap">
+            Remove
+          </button>
+        </div>
+      ) : (
+        phone.length === 10 && (
+          <StateButton
+            type="button"
+            state={busy === 'REWARD' ? 'busy' : 'idle'}
+            busyLabel="Checking…"
+            disabled={busy !== null}
+            onClick={() => void checkReward()}
+            className="rise-in btn-secondary"
+          >
+            Check 5-stamp reward
+          </StateButton>
+        )
+      )}
+    </div>
   );
 
-  const paymentActions = (
-    <div className="grid grid-cols-2 gap-sm">
-      <button
-        type="button"
-        disabled={orderItems.length === 0}
-        onClick={() => void handleApprove('CASH')}
-        className="min-h-12 rounded-md bg-success px-sm font-label text-label text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        Approve Cash
-      </button>
-      <button
-        type="button"
-        disabled={orderItems.length === 0}
-        onClick={() => void handleApprove('COUNTER_UPI')}
-        className="min-h-12 rounded-md border border-success bg-surface px-sm font-label text-label text-success hover:bg-success-tint disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        Approve UPI
-      </button>
+  const payment = (
+    <div className="flex flex-col gap-sm">
+      {discount > 0 && (
+        <p className="flex justify-between font-body text-body-sm tabular-nums text-brand-strong">
+          Stamp reward <span>−₹{discount}</span>
+        </p>
+      )}
+      <p className="flex items-baseline justify-between">
+        <span className="font-body text-body-sm text-muted">
+          {itemCount} {itemCount === 1 ? 'item' : 'items'}
+        </span>
+        <span className="font-h1 text-h1 tabular-nums text-ink">
+          <span key={toPay} className="tick">₹{toPay}</span>
+        </span>
+      </p>
+      <div className="grid grid-cols-2 gap-sm">
+        {(['CASH', 'COUNTER_UPI'] as const).map((mode) => (
+          <StateButton
+            key={mode}
+            type="button"
+            state={busy === mode ? 'busy' : 'idle'}
+            busyLabel="Approving…"
+            disabled={orderItems.length === 0 || busy !== null}
+            onClick={() => void handleApprove(mode)}
+            className={`min-h-14 px-sm ${mode === 'CASH' ? 'btn-approve' : 'btn-approve-outline'}`}
+          >
+            Approve {mode === 'CASH' ? 'Cash' : 'UPI'} ₹{toPay}
+          </StateButton>
+        ))}
+      </div>
     </div>
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="new-counter-order-title"
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="new-counter-order-title"
+      overlayClassName="max-sm:p-0"
+      className="flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden sm:h-[min(720px,92dvh)] sm:rounded-lg"
     >
-      <div className="flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-surface shadow-xl sm:h-auto sm:max-h-[92dvh] sm:rounded-xl">
-        <header className="flex shrink-0 items-center justify-between gap-md border-b border-hairline px-4 py-3 sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <h2 id="new-counter-order-title" className="font-h2 text-h2 text-ink">
-              New walk-in order
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close new order"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-2"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </header>
+      <header className="flex shrink-0 items-center justify-between border-b border-hairline py-xs pl-md pr-xs sm:pl-lg">
+        <h2 id="new-counter-order-title" className="font-h2 text-h2 text-ink">New walk-in order</h2>
+        <button type="button" onClick={onClose} aria-label="Close new order" className="icon-btn">
+          <X className="h-5 w-5" />
+        </button>
+      </header>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:grid md:grid-cols-12">
-          <section aria-label="Menu items" className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:col-span-7 md:border-r md:gap-3 md:p-5">
-            <label className="flex min-h-11 shrink-0 items-center gap-sm rounded-md border border-hairline bg-surface-2 px-3 focus-within:border-action focus-within:ring-1 focus-within:ring-action md:px-md">
-              <Search className="h-5 w-5 shrink-0 text-muted" />
-              <input
-                type="search"
-                placeholder="Search all dishes"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  if (event.target.value.trim()) setCategory('ALL');
-                }}
-                className="w-full min-w-0 border-0 bg-transparent p-0 font-input text-input text-ink focus:outline-none"
-              />
-            </label>
+      <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-12">
+        <section aria-label="Menu items" className="flex min-h-0 flex-1 flex-col gap-3 p-md md:col-span-7 md:border-r md:border-hairline md:p-lg">
+          <label className="field shrink-0">
+            <Search className="h-5 w-5 shrink-0 text-muted" />
+            <input
+              type="search"
+              aria-label="Search all dishes"
+              placeholder="Search all dishes"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                if (event.target.value.trim()) setCategory('ALL');
+              }}
+            />
+          </label>
 
-            <nav aria-label="Filter menu by category" className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto pb-0.5">
-              <button
-                type="button"
-                aria-pressed={category === 'ALL'}
-                onClick={() => setCategory('ALL')}
-                className={`min-h-9 shrink-0 rounded-full border px-3 font-label text-label ${
-                  category === 'ALL'
-                    ? 'border-brand bg-brand text-white'
-                    : 'border-hairline bg-surface text-ink-2'
-                }`}
-              >
-                All
-              </button>
-              {MENU_CATEGORIES.map((itemCategory) => (
-                <button
-                  key={itemCategory}
-                  type="button"
-                  aria-pressed={category === itemCategory}
-                  onClick={() => setCategory(itemCategory)}
-                  className={`min-h-9 shrink-0 rounded-full border px-3 font-label text-label ${
-                    category === itemCategory
-                      ? 'border-brand bg-brand text-white'
-                      : 'border-hairline bg-surface text-ink-2'
-                  }`}
-                >
-                  {CATEGORY_LABELS[itemCategory]}
-                </button>
-              ))}
-            </nav>
+          <GlideTabs label="Menu category" tabs={CATEGORY_TABS} value={category} onChange={setCategory} />
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
-              {available.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-hairline px-4 py-8 text-center font-body text-body-sm text-muted">
-                  No available dishes match this selection.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2">
-                  {available.map((item) => {
-                    const qty = selected[item.id] || 0;
-                    return (
-                      <article
-                        key={item.id}
-                        className={`flex min-h-12 items-center justify-between gap-2 rounded-lg border px-3 py-1 transition-colors sm:min-h-14 sm:px-4 ${
-                          qty > 0
-                            ? 'border-brand bg-brand-tint'
-                            : 'border-hairline bg-surface'
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
+            {available.length === 0 ? (
+              <p className="py-xl text-center font-body text-body-sm text-muted">No available dishes match.</p>
+            ) : (
+              <ul className="grid grid-cols-1 gap-sm lg:grid-cols-2">
+                {available.map((item) => {
+                  const qty = selected[item.id] ?? 0;
+                  return (
+                    <li key={item.id}>
+                      {/* 10px row, 1px border, 4px padding: 5px inner corners */}
+                      <button
+                        type="button"
+                        aria-label={`Add one ${item.name}, ₹${item.priceInr}${qty > 0 ? `, ${qty} in order` : ''}`}
+                        onClick={() => addOne(item.id)}
+                        className={`flex min-h-14 w-full items-center gap-sm rounded-md border p-xs pl-3 text-left transition-[background-color,border-color] duration-150 ${
+                          qty > 0 ? 'border-brand bg-brand-tint' : 'border-hairline bg-surface hover:border-control'
                         }`}
                       >
-                        <button
-                          type="button"
-                          aria-label={`Add one ${item.name}, ₹${item.priceInr}`}
-                          onClick={() => addOne(item.id)}
-                          className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-action"
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-body text-body-sm font-semibold text-ink">{item.name}</span>
+                          <span className="block font-body text-caption tabular-nums text-muted">₹{item.priceInr}</span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xs font-price text-price tabular-nums ${
+                            qty > 0 ? 'bg-brand text-surface' : 'bg-surface-2 text-brand-strong'
+                          }`}
                         >
-                          <span className="block min-w-0 flex-1 truncate font-body text-body-sm font-semibold leading-5 text-ink">
-                            {item.name}
-                          </span>
-                          <span className="shrink-0 font-price text-body-sm text-ink tabular-nums">
-                            ₹{item.priceInr}
-                          </span>
-                        </button>
-                        {qty === 0 ? (
-                          <button
-                            type="button"
-                            aria-label={`Add ${item.name}`}
-                            onClick={() => addOne(item.id)}
-                            className="inline-flex h-10 min-w-16 shrink-0 items-center justify-center gap-0.5 rounded-md bg-action px-2 font-label text-label text-white hover:bg-action/90 sm:h-11"
-                          >
-                            <Plus className="h-4 w-4" />
-                            Add
-                          </button>
-                        ) : (
-                          <div className="inline-flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              aria-label={`Remove one ${item.name}`}
-                              onClick={() => removeOne(item.id)}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-hairline bg-surface text-ink hover:bg-surface-2 sm:h-11 sm:w-11"
-                            >
-                              <Minus className="h-5 w-5" />
-                            </button>
-                            <span className="min-w-6 text-center font-h2 text-h2 text-ink tabular-nums">
-                              {qty}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Add one ${item.name}`}
-                              onClick={() => addOne(item.id)}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-action text-white hover:bg-action/90 sm:h-11 sm:w-11"
-                            >
-                              <Plus className="h-5 w-5" />
-                            </button>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
+                          {qty > 0 ? <span key={qty} className="tick">{qty}</span> : <Plus className="h-5 w-5" />}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
 
-          <aside aria-label="Order summary" className="hidden min-h-0 flex-col gap-md overflow-y-auto bg-surface-2 p-5 md:col-span-5 md:flex">
-            <div className="flex items-center justify-between">
-              <h3 className="font-h2 text-[17px] font-semibold text-ink">Order summary</h3>
-              <span className="rounded-full bg-surface px-3 py-1 font-label text-label text-muted">
-                {itemCount} {itemCount === 1 ? 'item' : 'items'}
-              </span>
-            </div>
+        <aside aria-label="Order summary" className="hidden min-h-0 flex-col bg-surface-2 md:col-span-5 md:flex">
+          <div className="flex min-h-0 flex-1 flex-col gap-lg overflow-y-auto p-lg">
             {orderItems.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-hairline bg-surface px-4 py-6 font-body text-body-sm text-muted">
-                Choose dishes from the menu to start this order.
-              </p>
+              <p className="font-body text-body-sm text-muted">Tap a dish to add it. Tap again for more.</p>
             ) : (
-              <ul className="max-h-64 divide-y divide-hairline overflow-y-auto rounded-lg border border-hairline bg-surface px-3">
+              <ul>
                 {orderItems.map((item) => (
-                  <li key={item.menuItemId} className="flex items-center justify-between gap-sm py-3">
-                    <span className="min-w-0 flex-1 truncate font-body text-body-sm text-ink">
-                      {item.name}
-                      <span className="ml-1 text-muted">₹{item.priceInr}</span>
-                    </span>
-                    <div className="inline-flex shrink-0 items-center gap-xs">
-                      <button
-                        type="button"
-                        aria-label={`Remove one ${item.name}`}
-                        onClick={() => removeOne(item.menuItemId)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-hairline hover:bg-surface-2"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-6 text-center font-price text-body-sm tabular-nums">{item.qty}</span>
-                      <button
-                        type="button"
-                        aria-label={`Add one ${item.name}`}
-                        onClick={() => addOne(item.menuItemId)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-hairline hover:bg-surface-2"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <span className="w-16 shrink-0 text-right font-price text-body-sm tabular-nums">
+                  <li key={item.menuItemId} className="flex items-center gap-sm border-t border-hairline py-sm first:border-t-0 first:pt-0">
+                    <span className="min-w-0 flex-1 font-body text-body-sm text-ink">{item.name}</span>
+                    <QtyStepper
+                      name={`${item.name} in order`}
+                      qty={item.qty}
+                      onAdd={() => addOne(item.menuItemId)}
+                      onRemove={() => removeOne(item.menuItemId)}
+                    />
+                    <span className="w-14 shrink-0 text-right font-price text-price tabular-nums text-ink">
                       ₹{item.priceInr * item.qty}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-
-            {phoneField}
-
-            <div className="mt-auto space-y-3 border-t border-hairline pt-4">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label text-muted">Total</span>
-                <span className="font-h1 text-h1 text-ink tabular-nums">₹{total}</span>
-              </div>
-              {paymentActions}
-            </div>
-          </aside>
-        </div>
-
-        <footer className="shrink-0 space-y-2 border-t border-hairline bg-surface px-3 py-3 pb-4 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] md:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex min-w-0 items-center gap-2 font-label text-label text-muted">
-              <ShoppingCart className="h-4 w-4 shrink-0" />
-              <span className="truncate">{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
-            </span>
-            <span className="font-h2 text-h2 text-ink tabular-nums">₹{total}</span>
+            {phoneFields('walk-in-phone')}
           </div>
-          <details className="group rounded-md bg-surface-2 px-3 py-2">
-            <summary className="cursor-pointer list-none font-label text-label text-action">
-              Customer phone for loyalty stamps <span className="font-body font-normal text-muted">(optional)</span>
-            </summary>
-            <div className="pt-3">{phoneField}</div>
-          </details>
-          {paymentActions}
-        </footer>
+          <div className="border-t border-hairline p-lg">{payment}</div>
+        </aside>
       </div>
-    </div>
+
+      <footer className="flex max-h-[55dvh] shrink-0 flex-col gap-xs overflow-y-auto border-t border-hairline px-md py-sm md:hidden">
+        {orderItems.length > 0 && (
+          <details>
+            <summary className="link flex min-h-tap cursor-pointer items-center">Edit order or add phone</summary>
+            <ul className="pb-sm">
+              {orderItems.map((item) => (
+                <li key={item.menuItemId} className="flex items-center gap-sm py-xs font-body text-body-sm text-ink">
+                  <span className="min-w-0 flex-1">{item.name}</span>
+                  <QtyStepper
+                    name={`${item.name} in order`}
+                    qty={item.qty}
+                    onAdd={() => addOne(item.menuItemId)}
+                    onRemove={() => removeOne(item.menuItemId)}
+                  />
+                </li>
+              ))}
+            </ul>
+            {phoneFields('walk-in-phone-mobile')}
+          </details>
+        )}
+        {payment}
+      </footer>
+    </Modal>
   );
 }

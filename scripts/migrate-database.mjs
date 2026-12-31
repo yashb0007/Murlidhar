@@ -3,15 +3,15 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import nextEnv from '@next/env';
 import pg from 'pg';
+import { databaseConfig } from '../src/backend/server/database-config.mjs';
 
 nextEnv.loadEnvConfig(process.cwd());
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('Set DATABASE_URL in .env.local before migrating.');
+if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL in .env.local before migrating.');
 
 const migrationsDirectory = fileURLToPath(new URL('../database/supabase/migrations/', import.meta.url));
 const seedPath = fileURLToPath(new URL('../database/supabase/seed.sql', import.meta.url));
-const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+const pool = new pg.Pool({ ...databaseConfig(), max: 1 });
 const client = await pool.connect();
 
 try {

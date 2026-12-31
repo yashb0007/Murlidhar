@@ -1,70 +1,40 @@
-import { createHmac } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { createTokenSchema } from '@/backend/server/schemas';
 import { databaseErrorResponse, readJson, serverErrorResponse } from '@/backend/server/api-response';
+import { readCustomerAccount, readCustomerToken } from '@/backend/server/customer-session';
+import { readLoginGuard } from '@/backend/server/login-guard';
+import { normalizeIndianPhone } from '@/backend/server/phone';
 import { callDatabaseFunction } from '@/backend/server/postgres';
+import { createTokenSchema } from '@/backend/server/schemas';
 
 export const dynamic = 'force-dynamic';
 
-async function verifyTurnstile(token: string, remoteIp: string | null) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return { configured: false, verified: false };
-
-  const body = new URLSearchParams({ secret, response: token });
-  if (remoteIp) body.set('remoteip', remoteIp);
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    body,
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error(`Turnstile verification returned HTTP ${response.status}.`);
-  const result = (await response.json()) as { success?: boolean };
-  return { configured: true, verified: result.success === true };
-}
-
-function normalizePhone(phone: string) {
-  const digits = phone.replace(/\D/g, '');
-  const national = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
-  return /^[6-9]\d{9}$/.test(national) ? `+91${national}` : null;
-}
-
+/** Anyone can place an order. It counts for nothing until staff approve it at the counter. */
 export async function POST(request: Request) {
   const parsed = await readJson(request, createTokenSchema);
   if ('response' in parsed) return parsed.response;
+  const guard = readLoginGuard(request);
+  if (!guard) {
+    return NextResponse.json({ error: 'Rate limiting is not configured on the server.' }, { status: 503 });
+  }
 
   try {
-    const phone = normalizePhone(parsed.data.phone);
+    // A signed-in customer orders with the number on their account.
+    const phone = parsed.data.phone === undefined
+      ? (await readCustomerAccount(readCustomerToken(request)))?.phone
+      : normalizeIndianPhone(parsed.data.phone);
     if (!phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
 
-    const forwardedIp = request.headers.get('x-real-ip')?.trim() || null;
-    const turnstile = await verifyTurnstile(parsed.data.turnstileToken, forwardedIp);
-    if (!turnstile.configured) {
-      return NextResponse.json({ error: 'Turnstile is not configured on the server.' }, { status: 503 });
-    }
-    if (!turnstile.verified) {
-      return NextResponse.json({ error: 'Security check failed. Please try again.' }, { status: 400 });
-    }
-
-    const rateLimitPepper = process.env.RATE_LIMIT_PEPPER;
-    if (!rateLimitPepper || rateLimitPepper.length < 32) {
-      return NextResponse.json({ error: 'Rate limiting is not configured on the server.' }, { status: 503 });
-    }
-    const ipHash = createHmac('sha256', rateLimitPepper)
-      .update(forwardedIp ?? 'unknown')
-      .digest('hex');
     const data = await callDatabaseFunction<unknown>('create_customer_order', [
       'murlidhar',
       phone,
       null,
       false,
       parsed.data.items,
-      ipHash,
+      guard.ipHash,
     ]);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error) {
-      return databaseErrorResponse(error as { code?: string; message: string });
-    }
+    if (error && typeof error === 'object' && 'code' in error) return databaseErrorResponse(error);
     return serverErrorResponse(error);
   }
 }

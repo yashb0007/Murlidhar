@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { callDatabaseFunction } from '@/backend/server/postgres';
-import { hashStaffSession, readStaffSessionToken } from '@/backend/server/staff-session';
+import { hashSession, readStaffSessionToken } from '@/backend/server/staff-session';
 
 export interface StaffRecord {
   id: string;
@@ -13,7 +13,7 @@ export async function resolveStaffSessionToken(token: string): Promise<StaffReco
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   return callDatabaseFunction<StaffRecord | null>(
     'resolve_staff_session',
-    [hashStaffSession(token)]
+    [hashSession(token)]
   );
 }
 

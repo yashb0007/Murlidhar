@@ -7,10 +7,10 @@ This is a full-stack ordering and staff-operations app for a street food restaur
 ## Stack
 
 - Next.js App Router, React, TypeScript, and Tailwind CSS
-- Next.js API routes and Supabase (PostgreSQL, RLS, RPC)
+- Next.js API routes and PostgreSQL functions (Supabase-hosted in production)
 - Server-validated staff PIN sessions
 - Offline counter payments (Cash or Counter UPI); no online payment gateway
-- Cloudflare Turnstile for public order submission
+- Customer accounts by name and phone number, showing order and stamp counts only
 - Meta WhatsApp Cloud API for opt-in campaigns
 
 ## Architecture
@@ -18,11 +18,11 @@ This is a full-stack ordering and staff-operations app for a street food restaur
 - `src/app/` contains pages and the Next.js API route adapters.
 - `src/frontend/` contains UI components and client state.
 - `src/backend/api/` contains API handler implementations.
-- `src/backend/server/` contains server-only authorization, Supabase, validation, and response helpers.
+- `src/backend/server/` contains server-only authorization, PostgreSQL, validation, and response helpers.
 - `src/shared/` contains shared domain types and menu data.
 - `database/supabase/` contains database configuration, migrations, and seed data.
 
-Keep Supabase service credentials and staff authorization on the server. Do not import backend modules into client components.
+Keep database credentials and staff authorization on the server. Do not import backend modules into client components.
 
 ## Business and security rules
 
@@ -35,11 +35,11 @@ Keep Supabase service credentials and staff authorization on the server. Do not 
 
 ## Documentation
 
-- Setup: `docs/9. Setup.md`
-- Product requirements: `docs/1. PRD.md`
-- Architecture: `docs/3. ARCHITECTURE.md`
-- Database: `docs/4. DATABASE.md`
-- API: `docs/5. API.md`
+- Setup: `docs/setup/SETUP.md`
+- Product requirements: `docs/product/PRD.md`
+- Architecture: `docs/architecture/ARCHITECTURE.md`
+- Database: `docs/database/DATABASE.md`
+- API: `docs/api/API.md`
 - Design system: `docs/reference/design/DESIGN.md`
 - Architecture source material: `docs/reference/architecture/`
 - Stitch prompts: `docs/reference/design/murlidhar-stitch-prompt-pack.md`

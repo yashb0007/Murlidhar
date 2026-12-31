@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import nextEnv from '@next/env';
 import pg from 'pg';
+import { databaseConfig } from '../src/backend/server/database-config.mjs';
 
 nextEnv.loadEnvConfig(process.cwd());
 
@@ -22,7 +23,7 @@ const testUsers = [
   { displayName: 'Local Test Staff', role: 'CASHIER', pin: '1234' },
   { displayName: 'Local Test Owner', role: 'OWNER', pin: '9999' },
 ];
-const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 1 });
+const pool = new pg.Pool({ ...databaseConfig(), max: 1 });
 try {
   for (const user of testUsers) {
     const pinMaterial = createHmac('sha256', STAFF_PIN_PEPPER).update(user.pin).digest('hex');

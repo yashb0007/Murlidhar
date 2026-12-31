@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import nextEnv from '@next/env';
 import pg from 'pg';
+import { databaseConfig } from '../src/backend/server/database-config.mjs';
 
 nextEnv.loadEnvConfig(process.cwd());
 
@@ -20,7 +21,7 @@ if (STAFF_ROLE !== 'CASHIER') {
 }
 
 const pinMaterial = createHmac('sha256', STAFF_PIN_PEPPER).update(STAFF_PIN).digest('hex');
-const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 1 });
+const pool = new pg.Pool({ ...databaseConfig(), max: 1 });
 try {
   const { rows } = await pool.query(
     'SELECT public.provision_staff_user($1, $2, $3::public.staff_role, $4) AS staff',

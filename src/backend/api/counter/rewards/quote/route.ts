@@ -1,10 +1,54 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { readJson, serverErrorResponse } from '@/backend/server/api-response';
+import { normalizeIndianPhone } from '@/backend/server/phone';
 import { query } from '@/backend/server/postgres';
 import { requireStaff } from '@/backend/server/staff-auth';
 
-const bodySchema = z.object({ orderId: z.string().uuid() });
+// An existing order is quoted by id; a walk-in has no order yet, so it is quoted by phone.
+const bodySchema = z.union([
+  z.object({ orderId: z.string().uuid() }),
+  z.object({ phone: z.string().min(10).max(16) }),
+]);
+
+function rewardNotReady(stampBalance: number) {
+  return NextResponse.json(
+    { error: `Reward is not ready: ${stampBalance} of 5 stamps.`, stampBalance },
+    { status: 409 }
+  );
+}
+
+async function quoteWalkIn(shopId: string, rawPhone: string) {
+  const phone = normalizeIndianPhone(rawPhone);
+  if (!phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
+
+  const { rows } = await query<{ reward_cap_inr: number; stamp_balance: number; customer_name: string | null }>(
+    `SELECT shop.reward_cap_inr, customer.name AS customer_name, coalesce(sum(ledger.delta), 0)::int AS stamp_balance
+     FROM public.shops AS shop
+     LEFT JOIN public.customers AS customer
+       ON customer.shop_id = shop.id AND customer.phone_e164 = $2
+       AND customer.account_created_at IS NOT NULL
+     LEFT JOIN public.stamp_ledger AS ledger ON ledger.customer_id = customer.id
+     WHERE shop.id = $1
+     GROUP BY shop.id, customer.id`,
+    [shopId, phone]
+  );
+  const result = rows[0];
+  if (!result) return NextResponse.json({ error: 'Shop not found.' }, { status: 404 });
+  if (result.customer_name === null) {
+    return NextResponse.json(
+      { error: 'This number has no account yet, so it has no stamps.' },
+      { status: 409 }
+    );
+  }
+  const stampBalance = Math.max(0, result.stamp_balance);
+  if (stampBalance < 5) return rewardNotReady(stampBalance);
+  return NextResponse.json({
+    stampBalance,
+    rewardCapInr: result.reward_cap_inr,
+    customerName: result.customer_name,
+  });
+}
 
 export async function POST(request: Request) {
   const parsed = await readJson(request, bodySchema);
@@ -13,6 +57,7 @@ export async function POST(request: Request) {
   try {
     const auth = await requireStaff(request);
     if ('response' in auth) return auth.response;
+    if ('phone' in parsed.data) return await quoteWalkIn(auth.staff.shop_id, parsed.data.phone);
     const { rows: orders } = await query<{
       id: string;
       customer_id: string | null;
@@ -45,9 +90,7 @@ export async function POST(request: Request) {
     const shop = shops[0];
     if (!shop) return NextResponse.json({ error: 'Shop not found.' }, { status: 404 });
     const stampBalance = Math.max(0, ledger.reduce((sum, row) => sum + row.delta, 0));
-    if (stampBalance < 5) {
-      return NextResponse.json({ error: 'Reward is not ready.', stampBalance }, { status: 409 });
-    }
+    if (stampBalance < 5) return rewardNotReady(stampBalance);
 
     const discountInr = Math.min(shop.reward_cap_inr, order.total_inr);
     return NextResponse.json({
