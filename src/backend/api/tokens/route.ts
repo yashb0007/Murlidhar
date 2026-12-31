@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createTokenSchema } from '@/backend/server/schemas';
 import { databaseErrorResponse, readJson, serverErrorResponse } from '@/backend/server/api-response';
+import { normalizeIndianPhone } from '@/backend/server/phone';
 import { callDatabaseFunction } from '@/backend/server/postgres';
 
 export const dynamic = 'force-dynamic';
@@ -22,18 +23,12 @@ async function verifyTurnstile(token: string, remoteIp: string | null) {
   return { configured: true, verified: result.success === true };
 }
 
-function normalizePhone(phone: string) {
-  const digits = phone.replace(/\D/g, '');
-  const national = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
-  return /^[6-9]\d{9}$/.test(national) ? `+91${national}` : null;
-}
-
 export async function POST(request: Request) {
   const parsed = await readJson(request, createTokenSchema);
   if ('response' in parsed) return parsed.response;
 
   try {
-    const phone = normalizePhone(parsed.data.phone);
+    const phone = normalizeIndianPhone(parsed.data.phone);
     if (!phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
 
     const forwardedIp = request.headers.get('x-real-ip')?.trim() || null;

@@ -43,6 +43,11 @@ interface RewardQuote {
   stampBalance: number;
 }
 
+interface WalkInRewardQuote {
+  stampBalance: number;
+  rewardCapInr: number;
+}
+
 interface MurlidharState {
   menuItems: MenuItem[];
   cart: Record<string, number>;
@@ -67,11 +72,13 @@ interface MurlidharState {
   logoutStaff: () => Promise<boolean>;
   refreshQueue: () => Promise<void>;
   quoteReward: (orderId: string) => Promise<RewardQuote | null>;
+  quoteWalkInReward: (phone: string) => Promise<WalkInRewardQuote | null>;
+  linkOrderCustomer: (orderId: string, phone: string) => Promise<boolean>;
   approveToken: (tokenId: string, mode: PaymentMode, applyReward?: boolean) => Promise<ApprovalResult | null>;
   rejectToken: (tokenId: string, reason?: string) => Promise<boolean>;
   adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<void>;
   reviveAndApproveToken: (tokenId: string, mode: PaymentMode) => Promise<ApprovalResult | null>;
-  createWalkInOrder: (items: OrderItem[], mode: PaymentMode, phone?: string) => Promise<OrderToken | null>;
+  createWalkInOrder: (items: OrderItem[], mode: PaymentMode, phone?: string, applyReward?: boolean) => Promise<OrderToken | null>;
   voidAuditEvent: (auditId: string, reason: string) => Promise<void>;
   updateMenuItemPrice: (itemId: string, newPriceInr: number) => Promise<void>;
   updateMenuItemMealWindow: (itemId: string, mealWindow: MealWindow) => Promise<void>;
@@ -360,6 +367,32 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const quoteWalkInReward = async (phone: string) => {
+    try {
+      return await apiRequest<WalkInRewardQuote>('/api/counter/rewards/quote', {
+        method: 'POST',
+        body: JSON.stringify({ phone }),
+      });
+    } catch (reason) {
+      reportError(reason);
+      return null;
+    }
+  };
+
+  const linkOrderCustomer = async (orderId: string, phone: string) => {
+    try {
+      await apiRequest(`/api/counter/tokens/${encodeURIComponent(orderId)}/customer`, {
+        method: 'PUT',
+        body: JSON.stringify({ phone }),
+      });
+      await refreshAfterAction().catch(reportError);
+      return true;
+    } catch (reason) {
+      reportError(reason);
+      return false;
+    }
+  };
+
   const approveToken = async (tokenId: string, mode: PaymentMode, applyReward = false) => {
     try {
       const result = await apiRequest<ApprovalResult>(
@@ -413,12 +446,18 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const createWalkInOrder = async (items: OrderItem[], mode: PaymentMode, phone?: string) => {
+  const createWalkInOrder = async (
+    items: OrderItem[],
+    mode: PaymentMode,
+    phone?: string,
+    applyReward = false
+  ) => {
     try {
       const result = await apiRequest<{
         orderId: string;
         tokenCode: string;
         totalInr: number;
+        rewardAppliedInr: number;
         paymentMode: PaymentMode;
       }>('/api/counter/walk-in', {
         method: 'POST',
@@ -426,14 +465,16 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
           phone,
           items: items.map(({ menuItemId, qty }) => ({ menuItemId, qty })),
           paymentMode: mode,
+          applyReward,
         }),
       });
-      await refreshAfterAction();
+      await refreshAfterAction().catch(reportError);
       return {
         id: result.orderId,
         tokenCode: result.tokenCode,
         items,
         totalInr: result.totalInr,
+        rewardAppliedInr: result.rewardAppliedInr,
         status: 'APPROVED_PAID',
         paymentMode: result.paymentMode,
         createdAt: new Date().toISOString(),
@@ -524,6 +565,8 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     createToken,
     loadToken,
     quoteReward,
+    quoteWalkInReward,
+    linkOrderCustomer,
     loginWithPin,
     loginWithPassword,
     logoutStaff,

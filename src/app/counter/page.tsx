@@ -21,6 +21,7 @@ import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { OrderToken, PaymentMode } from '@/shared/types';
 import { PinGateModal } from '@/frontend/features/counter/PinGateModal';
 import { AdjustItemsSheet } from '@/frontend/features/counter/AdjustItemsSheet';
+import { LinkCustomerForm } from '@/frontend/features/counter/LinkCustomerForm';
 import { NewCounterOrderSheet } from '@/frontend/features/counter/NewCounterOrderSheet';
 
 type QueueTab = 'WAITING' | 'EXPIRED' | 'DONE';
@@ -103,8 +104,9 @@ export default function CounterPage() {
   }, [activeList, selectedId]);
 
   useEffect(() => {
+    // A quote is only valid for this order, customer and total.
     setRewardQuote(null);
-  }, [selectedToken?.id]);
+  }, [selectedToken?.id, selectedToken?.phoneLast4, selectedToken?.totalInr]);
 
   const handleApprove = async (token: OrderToken, mode: PaymentMode) => {
     if (processingId) return;
@@ -462,12 +464,15 @@ export default function CounterPage() {
                       Stamp eligibility is checked against the final paid amount and recent visits.
                     </span>
                   </div>
-                  {!selectedToken.phoneLast4 && selectedToken.status === 'PENDING_COUNTER_PAY' && (
-                    <p className="font-body text-body-sm text-muted">
-                      This online order has no verified loyalty account; reward redemption is unavailable.
-                    </p>
-                  )}
                 </div>
+
+                {(selectedToken.status === 'PENDING_COUNTER_PAY' || selectedToken.status === 'EXPIRED') && (
+                  <LinkCustomerForm
+                    key={selectedToken.id}
+                    orderId={selectedToken.id}
+                    phoneLast4={selectedToken.phoneLast4}
+                  />
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -608,9 +613,9 @@ export default function CounterPage() {
       <NewCounterOrderSheet
         open={newOrderOpen}
         onClose={() => setNewOrderOpen(false)}
-        onCreated={(code, mode, total) =>
+        onCreated={(code, mode, paid, reward) =>
           showToast(
-            `${code} walk-in approved · ${mode === 'CASH' ? 'Cash' : 'UPI'} ₹${total}`
+            `${code} walk-in approved · ${mode === 'CASH' ? 'Cash' : 'UPI'} ₹${paid}${reward > 0 ? ` · ₹${reward} reward` : ''}`
           )
         }
       />

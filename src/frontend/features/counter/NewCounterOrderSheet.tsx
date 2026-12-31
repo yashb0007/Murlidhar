@@ -9,7 +9,7 @@ import { MenuCategory, OrderItem, PaymentMode } from '@/shared/types';
 interface NewCounterOrderSheetProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (tokenCode: string, mode: PaymentMode, total: number) => void;
+  onCreated: (tokenCode: string, mode: PaymentMode, paid: number, reward: number) => void;
 }
 
 type CategoryFilter = MenuCategory | 'ALL';
@@ -30,11 +30,13 @@ export function NewCounterOrderSheet({
   onClose,
   onCreated,
 }: NewCounterOrderSheetProps) {
-  const { menuItems, createWalkInOrder } = useMurlidhar();
+  const { menuItems, createWalkInOrder, quoteWalkInReward } = useMurlidhar();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>(MENU_CATEGORIES[0] ?? 'ALL');
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [phone, setPhone] = useState('');
+  const [reward, setReward] = useState<{ stampBalance: number; rewardCapInr: number } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -58,6 +60,7 @@ export function NewCounterOrderSheet({
     .filter((item): item is OrderItem => item !== null);
 
   const total = orderItems.reduce((sum, item) => sum + item.priceInr * item.qty, 0);
+  const discount = reward ? Math.min(reward.rewardCapInr, total) : 0;
   const itemCount = orderItems.reduce((sum, item) => sum + item.qty, 0);
 
   const addOne = (id: string) =>
@@ -73,38 +76,94 @@ export function NewCounterOrderSheet({
     });
 
   const handleApprove = async (mode: PaymentMode) => {
-    if (orderItems.length === 0) return;
-    const token = await createWalkInOrder(orderItems, mode, phone);
-    if (!token) return;
-    onCreated(token.tokenCode, mode, token.totalInr);
-    setSelected({});
-    setPhone('');
-    onClose();
+    if (orderItems.length === 0 || busy) return;
+    setBusy(true);
+    try {
+      const token = await createWalkInOrder(orderItems, mode, phone, reward !== null);
+      if (!token) return;
+      const applied = token.rewardAppliedInr ?? 0;
+      onCreated(token.tokenCode, mode, token.totalInr - applied, applied);
+      setSelected({});
+      setPhone('');
+      setReward(null);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checkReward = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setReward(await quoteWalkInReward(phone));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const phoneField = (
-    <label className="flex flex-col gap-xs font-label text-label text-ink">
-      Customer mobile <span className="font-body text-body-sm font-normal text-muted">Optional · for loyalty stamps</span>
-      <span className="flex min-h-12 items-center gap-sm rounded-md border border-hairline bg-surface px-md">
-        <span className="font-input text-input text-muted">+91</span>
-        <input
-          type="tel"
-          inputMode="numeric"
-          maxLength={10}
-          placeholder="10-digit number"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
-          className="w-full border-0 bg-transparent p-0 font-input text-input text-ink focus:outline-none"
-        />
-      </span>
-    </label>
+    <div className="flex flex-col gap-sm">
+      <label className="flex flex-col gap-xs font-label text-label text-ink">
+        Customer mobile <span className="font-body text-body-sm font-normal text-muted">Optional · for loyalty stamps</span>
+        <span className="flex min-h-12 items-center gap-sm rounded-md border border-hairline bg-surface px-md">
+          <span className="font-input text-input text-muted">+91</span>
+          <input
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="10-digit number"
+            value={phone}
+            disabled={busy}
+            onChange={(event) => {
+              setPhone(event.target.value.replace(/\D/g, '').slice(0, 10));
+              setReward(null);
+            }}
+            className="w-full border-0 bg-transparent p-0 font-input text-input text-ink focus:outline-none"
+          />
+        </span>
+      </label>
+      {reward ? (
+        <div className="flex items-center justify-between gap-sm rounded-md bg-brand-tint px-md py-sm text-brand-strong">
+          <span className="font-body text-body-sm" role="status">
+            {reward.stampBalance} stamps · up to ₹{reward.rewardCapInr} off
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setReward(null)}
+            className="min-h-tap px-sm font-label text-label underline"
+          >
+            Remove
+          </button>
+        </div>
+      ) : (
+        phone.length === 10 && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void checkReward()}
+            className="h-11 rounded-md border border-brand font-label text-label text-brand-strong disabled:opacity-50"
+          >
+            Check 5-stamp reward
+          </button>
+        )
+      )}
+    </div>
+  );
+
+  const rewardLine = discount > 0 && (
+    <div className="flex items-center justify-between font-label text-label text-brand-strong">
+      <span>Stamp reward</span>
+      <span className="tabular-nums">−₹{discount}</span>
+    </div>
   );
 
   const paymentActions = (
     <div className="grid grid-cols-2 gap-sm">
       <button
         type="button"
-        disabled={orderItems.length === 0}
+        disabled={orderItems.length === 0 || busy}
         onClick={() => void handleApprove('CASH')}
         className="min-h-12 rounded-md bg-success px-sm font-label text-label text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -112,7 +171,7 @@ export function NewCounterOrderSheet({
       </button>
       <button
         type="button"
-        disabled={orderItems.length === 0}
+        disabled={orderItems.length === 0 || busy}
         onClick={() => void handleApprove('COUNTER_UPI')}
         className="min-h-12 rounded-md border border-success bg-surface px-sm font-label text-label text-success hover:bg-success-tint disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -312,9 +371,10 @@ export function NewCounterOrderSheet({
             {phoneField}
 
             <div className="mt-auto space-y-3 border-t border-hairline pt-4">
+              {rewardLine}
               <div className="flex items-center justify-between">
-                <span className="font-label text-label text-muted">Total</span>
-                <span className="font-h1 text-h1 text-ink tabular-nums">₹{total}</span>
+                <span className="font-label text-label text-muted">{discount > 0 ? 'To pay' : 'Total'}</span>
+                <span className="font-h1 text-h1 text-ink tabular-nums">₹{total - discount}</span>
               </div>
               {paymentActions}
             </div>
@@ -322,12 +382,13 @@ export function NewCounterOrderSheet({
         </div>
 
         <footer className="shrink-0 space-y-2 border-t border-hairline bg-surface px-3 py-3 pb-4 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] md:hidden">
+          {rewardLine}
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex min-w-0 items-center gap-2 font-label text-label text-muted">
               <ShoppingCart className="h-4 w-4 shrink-0" />
               <span className="truncate">{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
             </span>
-            <span className="font-h2 text-h2 text-ink tabular-nums">₹{total}</span>
+            <span className="font-h2 text-h2 text-ink tabular-nums">₹{total - discount}</span>
           </div>
           <details className="group rounded-md bg-surface-2 px-3 py-2">
             <summary className="cursor-pointer list-none font-label text-label text-action">

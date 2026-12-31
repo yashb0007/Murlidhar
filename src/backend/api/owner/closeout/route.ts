@@ -126,6 +126,8 @@ export async function GET(request: Request) {
               ? 'Adjust'
               : event.action === 'REDEEM_REWARD'
                 ? 'Redeem reward'
+              : event.action === 'LINK_CUSTOMER'
+                ? 'Loyalty phone linked'
               : event.action === 'ORDER_VOIDED'
                   ? 'Void approval'
                   : event.action === 'ADD_MENU_ITEM'
@@ -142,6 +144,8 @@ export async function GET(request: Request) {
         ? newTotal - oldTotal
         : event.action === 'REDEEM_REWARD'
           ? -Number(payload.discountInr ?? 0)
+          : event.action === 'LINK_CUSTOMER'
+            ? 0
           : event.action === 'ORDER_VOIDED'
             ? -((order?.total_inr ?? 0) - (order?.reward_applied_inr ?? 0))
           : Number(payload.totalInr ?? order?.total_inr ?? 0);
@@ -149,6 +153,8 @@ export async function GET(request: Request) {
         ? `Was ₹${oldTotal} → Now ₹${newTotal}`
         : typeof payload.reason === 'string'
           ? payload.reason
+          : event.action === 'LINK_CUSTOMER'
+            ? `Phone ending ${payload.phoneLast4}`
           : typeof payload.stampDelta === 'number'
             ? `${payload.stampDelta > 0 ? '+1 stamp' : 'Visit counted'} · ${mode}`
             : event.action;
