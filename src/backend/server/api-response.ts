@@ -32,7 +32,7 @@ export function databaseErrorResponse(error: unknown) {
   const message = messageText.toUpperCase();
   const status =
     code === '55P03' ? 409 :
-    code === '23505' ? 409 :
+    code === '23505' || message.includes('ALREADY_SAVED') ? 409 :
     code === '22P02' || code === '22003' ? 400 :
     message.includes('NOT_FOUND') ? 404 :
     message.includes('FORBIDDEN') ? 403 :
@@ -47,6 +47,7 @@ export function databaseErrorResponse(error: unknown) {
   const publicMessage =
     status === 500 ? 'Database request failed.' :
     code === '23505' ? 'A record with these details already exists.' :
+    message.includes('ALREADY_SAVED') ? 'This order was already saved. Check Done today before entering it again.' :
     message.includes('NOT_FOUND') ? 'The requested record was not found.' :
     message.includes('FORBIDDEN') ? 'You are not allowed to perform this action.' :
     message.includes('SELF_DEACTIVATION') ? 'You cannot deactivate your own owner account.' :

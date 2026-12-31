@@ -1,6 +1,6 @@
 -- Supabase API roles (anon, authenticated) must not reach any table or function.
--- Run against a migrated local database:
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/tests/api_role_permissions.sql
+-- Run with npm test, or with psql against a
+-- migrated local database.
 -- Recreates Supabase's default grants, reapplies the lockdown, then rolls everything back.
 BEGIN;
 

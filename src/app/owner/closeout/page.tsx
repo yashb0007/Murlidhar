@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Modal } from '@/frontend/components/ui/Modal';
 import { StateButton } from '@/frontend/components/ui/StateButton';
 import { OwnerHeader } from '@/frontend/features/owner/OwnerHeader';
-import { useMurlidhar } from '@/frontend/state/murlidhar-store';
+import { apiRequest } from '@/frontend/state/api';
 import { AuditEvent } from '@/shared/types';
 
 type AuditFilter = 'ALL' | 'REJECT' | 'ADJUST' | 'REVIVE' | 'VOID';
@@ -36,20 +36,24 @@ function Difference({ entered, difference }: { entered: boolean; difference: num
   );
 }
 
+interface CloseoutSummary {
+  date: string;
+  today: string;
+  cashTotalInr: number;
+  counterUpiTotalInr: number;
+  rewardsRedeemedInr: number;
+  orders: { payment_mode: string }[];
+  auditEvents: AuditEvent[];
+  savedCloseout: {
+    opening_float_inr: number;
+    counted_cash_inr: number;
+    counted_upi_inr: number;
+  } | null;
+}
+
 export default function CloseoutPage() {
-  const { auditEvents, voidAuditEvent } = useMurlidhar();
-  const [summary, setSummary] = useState<{
-    date: string;
-    cashTotalInr: number;
-    counterUpiTotalInr: number;
-    rewardsRedeemedInr: number;
-    orders: { payment_mode: string }[];
-    savedCloseout: {
-      opening_float_inr: number;
-      counted_cash_inr: number;
-      counted_upi_inr: number;
-    } | null;
-  } | null>(null);
+  const [summary, setSummary] = useState<CloseoutSummary | null>(null);
+  const latestLoad = useRef(0);
   const [countedCash, setCountedCash] = useState('');
   const [upiReceived, setUpiReceived] = useState('');
   const [openingFloatInput, setOpeningFloatInput] = useState('0');
@@ -60,24 +64,30 @@ export default function CloseoutPage() {
   const [voidReason, setVoidReason] = useState('');
   const [auditFilter, setAuditFilter] = useState<AuditFilter>('ALL');
 
-  const loadCloseout = useCallback(async () => {
-    const response = await fetch('/api/owner/closeout', { cache: 'no-store' });
-    const result = await response.json() as typeof summary & { error?: string };
-    if (!response.ok || !result) {
-      throw new Error(result?.error || `Unable to load closeout (${response.status}).`);
-    }
-    setSummary(result);
-    if (result.savedCloseout) {
-      setOpeningFloatInput(String(result.savedCloseout.opening_float_inr));
-      setCountedCash(String(result.savedCloseout.counted_cash_inr));
-      setUpiReceived(String(result.savedCloseout.counted_upi_inr));
+  /** Loads a day, today by default. Reloading the same day keeps what the owner has typed. */
+  const loadCloseout = useCallback(async (date?: string, reload = false) => {
+    const load = ++latestLoad.current;
+    try {
+      const result = await apiRequest<CloseoutSummary>(`/api/owner/closeout${date ? `?date=${date}` : ''}`);
+      if (load !== latestLoad.current) return;
+      setSummary(result);
+      setLoadError(null);
+      if (reload) return;
+      const saved = result.savedCloseout;
+      setOpeningFloatInput(String(saved?.opening_float_inr ?? 0));
+      setCountedCash(saved ? String(saved.counted_cash_inr) : '');
+      setUpiReceived(saved ? String(saved.counted_upi_inr) : '');
+      setSavedMsg(false);
+      setAuditFilter('ALL');
+    } catch (reason) {
+      if (load === latestLoad.current) {
+        setLoadError(reason instanceof Error ? reason.message : 'Unable to load the closeout.');
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadCloseout().catch((reason: unknown) =>
-      setLoadError(reason instanceof Error ? reason.message : 'Unable to load closeout.')
-    );
+    void loadCloseout();
   }, [loadCloseout]);
 
   const openingFloat = Number(openingFloatInput) || 0;
@@ -86,6 +96,7 @@ export default function CloseoutPage() {
   const upiApproved = summary?.counterUpiTotalInr ?? 0;
   const cashOrderCount = summary?.orders.filter((order) => order.payment_mode === 'CASH').length ?? 0;
   const upiOrderCount = summary?.orders.filter((order) => order.payment_mode === 'COUNTER_UPI').length ?? 0;
+  const auditEvents = summary?.auditEvents ?? [];
   const activeFlag = AUDIT_FLAGS.find((flag) => flag.key === auditFilter);
   const filteredAudits = activeFlag
     ? auditEvents.filter((row) => activeFlag.matches(row.action))
@@ -97,10 +108,15 @@ export default function CloseoutPage() {
   const handleConfirmVoid = async (e: FormEvent) => {
     e.preventDefault();
     if (!voidTarget || !voidReason.trim()) return;
-    await voidAuditEvent(voidTarget.id, voidReason.trim());
-    await loadCloseout().catch((reason: unknown) =>
-      setLoadError(reason instanceof Error ? reason.message : 'Unable to refresh closeout.')
-    );
+    try {
+      await apiRequest('/api/owner/closeout', {
+        method: 'PATCH',
+        body: JSON.stringify({ auditId: voidTarget.id, reason: voidReason.trim() }),
+      });
+      await loadCloseout(summary?.date, true);
+    } catch (reason) {
+      setLoadError(reason instanceof Error ? reason.message : 'Unable to void the approval.');
+    }
     setVoidTarget(null);
     setVoidReason('');
   };
@@ -110,9 +126,8 @@ export default function CloseoutPage() {
     setSaving(true);
     setLoadError(null);
     try {
-      const response = await fetch('/api/owner/closeout', {
+      await apiRequest('/api/owner/closeout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           date: summary.date,
           openingFloatInr: openingFloat,
@@ -120,10 +135,8 @@ export default function CloseoutPage() {
           countedUpiInr: Number(upiReceived),
         }),
       });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || `Unable to save closeout (${response.status}).`);
       setSavedMsg(true);
-      await loadCloseout();
+      await loadCloseout(summary.date, true);
     } catch (reason) {
       setLoadError(reason instanceof Error ? reason.message : 'Unable to save closeout.');
     } finally {
@@ -143,6 +156,20 @@ export default function CloseoutPage() {
         {loadError && (
           <p role="alert" className="rounded-md bg-danger-tint p-md font-body text-body-sm text-danger">{loadError}</p>
         )}
+
+        <div className="flex flex-wrap items-center gap-sm">
+          <label htmlFor="closing-day" className="font-label text-label text-ink">Closing day</label>
+          <span className="field w-48">
+            <input
+              id="closing-day"
+              type="date"
+              value={summary?.date ?? ''}
+              max={summary?.today}
+              onChange={(e) => e.target.value && void loadCloseout(e.target.value)}
+              className="tabular-nums"
+            />
+          </span>
+        </div>
 
         <section aria-label="Count the drawer" className="card">
           <div className="grid md:grid-cols-2">
@@ -220,7 +247,7 @@ export default function CloseoutPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-md border-t border-hairline p-md sm:px-lg">
             <p className="font-body text-body-sm text-muted">
-              Stamp rewards today: {formatInr(summary?.rewardsRedeemedInr ?? 0)}, already deducted.
+              Stamp rewards: {formatInr(summary?.rewardsRedeemedInr ?? 0)}, already deducted.
             </p>
             <StateButton
               type="button"
@@ -291,7 +318,7 @@ export default function CloseoutPage() {
                       {humanize(row.detail) === humanize(row.action) || row.detail === 'REDEEM_REWARD' ? '' : humanize(row.detail)}
                     </td>
                     <td className="px-md text-right sm:px-lg">
-                      {!row.voided && (row.action === 'Approve cash' || row.action === 'Approve UPI') && (
+                      {!row.voided && /^(Approve|Revive)/.test(row.action) && (
                         <button type="button" onClick={() => setVoidTarget(row)} className="btn btn-sm text-danger hover:bg-danger-tint">
                           Void
                         </button>
@@ -318,7 +345,7 @@ export default function CloseoutPage() {
                 Void {voidTarget.tokenCode} for {formatInr(voidTarget.amountDeltaInr)}?
               </h2>
               <p className="mt-xs font-body text-body-sm text-muted">
-                Removes any earned stamp and takes {formatInr(voidTarget.amountDeltaInr)} out of today&apos;s total.
+                Removes any earned stamp and takes {formatInr(voidTarget.amountDeltaInr)} out of that day&apos;s total.
               </p>
             </div>
             <label className="flex flex-col gap-xs font-label text-label text-ink">

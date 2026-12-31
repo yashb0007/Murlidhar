@@ -13,7 +13,10 @@
     "db:migrate": "node scripts/migrate-database.mjs",
     "db:seed-test-users": "node scripts/seed-local-test-users.mjs",
     "staff:provision": "node scripts/provision-staff.mjs",
-    "owner:provision": "node scripts/provision-owner.mjs"
+    "owner:provision": "node scripts/provision-owner.mjs",
+    "owner:reset-password": "node scripts/provision-owner.mjs --reset",
+    "test": "node scripts/run-tests.mjs",
+    "check": "npm run lint && npm run typecheck && npm run build && npm test"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

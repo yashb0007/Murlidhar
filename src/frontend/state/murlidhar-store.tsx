@@ -1,8 +1,8 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ApiError, apiRequest } from '@/frontend/state/api';
 import {
-  AuditEvent,
   MealWindow,
   MenuItem,
   OrderItem,
@@ -57,7 +57,6 @@ interface MurlidharState {
   staffUsers: StaffUser[];
   activeStaff: StaffUser | null;
   staffSessionChecked: boolean;
-  auditEvents: AuditEvent[];
   error: string | null;
   clearError: () => void;
   addToCart: (menuItemId: string) => void;
@@ -81,7 +80,6 @@ interface MurlidharState {
   adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<boolean>;
   reviveAndApproveToken: (tokenId: string, mode: PaymentMode) => Promise<ApprovalResult | null>;
   createWalkInOrder: (items: OrderItem[], mode: PaymentMode, phone?: string, applyReward?: boolean) => Promise<OrderToken | null>;
-  voidAuditEvent: (auditId: string, reason: string) => Promise<void>;
   updateMenuItemPrice: (itemId: string, newPriceInr: number) => Promise<void>;
   updateMenuItemMealWindow: (itemId: string, mealWindow: MealWindow) => Promise<void>;
   toggleMenuItemAvailability: (itemId: string) => Promise<void>;
@@ -93,21 +91,9 @@ interface MurlidharState {
 const CART_STORAGE_KEY = 'murlidhar_cart_v1';
 const MurlidharContext = createContext<MurlidharState | null>(null);
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    cache: 'no-store',
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
-  const payload = await response.json().catch(() => null) as { error?: string } | null;
-  if (!response.ok) {
-    throw new Error(payload?.error || `Request failed (${response.status}).`);
-  }
-  if (payload === null) throw new Error('The server returned an invalid response.');
-  return payload as T;
+/** Same length and format as a UUID without dashes. randomUUID() needs HTTPS; this does not. */
+function newRequestId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function toOrderToken(token: ApiTokenResponse): OrderToken {
@@ -152,10 +138,16 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
   const [activeStaff, setActiveStaff] = useState<StaffUser | null>(null);
   const [staffSessionChecked, setStaffSessionChecked] = useState(false);
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  // Kept until the server answers, so retrying after a lost connection cannot charge twice.
+  const walkInRequestId = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const reportError = useCallback((reason: unknown) => {
+    if (reason instanceof ApiError && reason.status === 401) {
+      setActiveStaff(null);
+      setError('Your sign-in has expired. Sign in again.');
+      return;
+    }
     setError(reason instanceof Error ? reason.message : 'The request could not be completed.');
   }, []);
 
@@ -183,12 +175,8 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
 
   const refreshOwnerData = useCallback(async () => {
     if (activeStaff?.role !== 'OWNER') return;
-    const [staffResult, closeout] = await Promise.all([
-      apiRequest<{ staff: StaffUser[] }>('/api/owner/staff'),
-      apiRequest<{ auditEvents: AuditEvent[] }>('/api/owner/closeout'),
-    ]);
-    setStaffUsers(staffResult.staff);
-    setAuditEvents(closeout.auditEvents);
+    const result = await apiRequest<{ staff: StaffUser[] }>('/api/owner/staff');
+    setStaffUsers(result.staff);
   }, [activeStaff]);
 
   useEffect(() => {
@@ -218,15 +206,9 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   }, [refreshMenu, reportError]);
 
   useEffect(() => {
-    void apiRequest<{ staff: Parameters<typeof staffFromApi>[0] }>('/api/staff/session')
-      .then(({ staff }) => setActiveStaff(staffFromApi(staff)))
-      .catch((reason: unknown) => {
-        if (!(reason instanceof Error) || reason.message !== 'Staff authentication is required.') {
-          if (!(reason instanceof Error) || reason.message !== 'Staff session is invalid or expired.') {
-            reportError(reason);
-          }
-        }
-      })
+    void apiRequest<{ staff: Parameters<typeof staffFromApi>[0] | null }>('/api/staff/session')
+      .then(({ staff }) => setActiveStaff(staff && staffFromApi(staff)))
+      .catch(reportError)
       .finally(() => setStaffSessionChecked(true));
   }, [reportError]);
 
@@ -464,6 +446,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     phone?: string,
     applyReward = false
   ) => {
+    walkInRequestId.current ??= newRequestId();
     try {
       const result = await apiRequest<{
         orderId: string;
@@ -478,8 +461,10 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
           items: items.map(({ menuItemId, qty }) => ({ menuItemId, qty })),
           paymentMode: mode,
           applyReward,
+          requestId: walkInRequestId.current,
         }),
       });
+      walkInRequestId.current = null;
       await refreshAfterAction().catch(reportError);
       return {
         id: result.orderId,
@@ -493,6 +478,12 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
         expiresAt: new Date().toISOString(),
       } satisfies OrderToken;
     } catch (reason) {
+      // Only these answers say this order was refused or already saved. After a lost
+      // connection or an expired sign-in, the retry must use the same id.
+      if (reason instanceof ApiError && (reason.status === 400 || reason.status === 409)) {
+        walkInRequestId.current = null;
+        void refreshQueue().catch(reportError);
+      }
       reportError(reason);
       return null;
     }
@@ -538,15 +529,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       await refreshOwnerData();
     });
 
-  const voidAuditEvent = (auditId: string, reason: string) =>
-    run(async () => {
-      await apiRequest('/api/owner/closeout', {
-        method: 'PATCH',
-        body: JSON.stringify({ auditId, reason }),
-      });
-      await refreshOwnerData();
-    });
-
   const value: MurlidharState = {
     menuItems,
     menuStatus,
@@ -555,7 +537,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     staffUsers,
     activeStaff,
     staffSessionChecked,
-    auditEvents,
     error,
     clearError: () => setError(null),
     addToCart: (menuItemId) => setCart((previous) => ({
@@ -589,7 +570,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     adjustTokenItems,
     reviveAndApproveToken,
     createWalkInOrder,
-    voidAuditEvent,
     updateMenuItemPrice,
     updateMenuItemMealWindow,
     toggleMenuItemAvailability,

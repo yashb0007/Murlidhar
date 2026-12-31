@@ -8,6 +8,11 @@ import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { SHOP_INFO } from '@/shared/menu-data';
 import { OrderToken } from '@/shared/types';
 
+const REJECT_REASONS: Record<string, string> = {
+  UNPAID: 'It was not paid at the counter. Place a new order if you still want food.',
+  CANCELLED: 'It was cancelled at the counter. Place a new order if you still want food.',
+};
+
 const STEPS = ['Order placed', 'Pay at counter', 'Paid'];
 
 function OrderProgress({ paid }: { paid: boolean }) {
@@ -153,12 +158,12 @@ export default function TokenPage() {
                     ? 'This order has expired'
                     : token.status === 'VOIDED'
                       ? 'Order voided'
-                      : 'Order rejected, not paid'}
+                      : 'Order rejected'}
                 </p>
                 <p className="font-body text-body-sm text-ink-2">
                   {expired
                     ? 'If you already paid, ask the cashier to look up this number.'
-                    : token.rejectReason || 'Place a new order if you still want food.'}
+                    : REJECT_REASONS[token.rejectReason ?? ''] || 'Place a new order if you still want food.'}
                 </p>
               </div>
             </div>

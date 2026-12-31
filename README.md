@@ -25,10 +25,10 @@ npm run dev
 
 ## Checks
 
+With the local database running, this lints, type-checks, builds and tests everything:
+
 ```powershell
-npm run lint
-npm run typecheck
-npm run build
+npm run check
 ```
 
 ## Key design decisions

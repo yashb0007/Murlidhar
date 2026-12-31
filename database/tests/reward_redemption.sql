@@ -1,5 +1,5 @@
--- Stamp reward redemption at the counter. Run against a migrated local database:
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/tests/reward_redemption.sql
+-- Stamp reward redemption at the counter. Run with npm test, or with psql against a
+-- migrated local database.
 -- Everything runs in one transaction that is rolled back, so no data is kept.
 BEGIN;
 
@@ -120,9 +120,9 @@ BEGIN
   v_result := public.approve_counter_order(v_order, v_staff, 'CASH', false, true);
   PERFORM pg_temp.check_that((v_result->>'paidInr')::int = 100 AND pg_temp.balance('+916000999004') = 1,
     'a linked online order can redeem the reward');
-  PERFORM pg_temp.check_that((SELECT count(*) = 1 FROM public.audit_events
-      WHERE entity_id = v_order AND action = 'LINK_CUSTOMER' AND payload_json->>'phoneLast4' = '9004'),
-    'linking is audited with only the last 4 digits');
+  PERFORM pg_temp.check_that((SELECT count(*) = 2 AND bool_and(payload_json::text !~ '9004|9099') FROM public.audit_events
+      WHERE entity_id = v_order AND action = 'LINK_CUSTOMER'),
+    'linking is audited without the phone number');
   PERFORM pg_temp.check_raises(
     format('SELECT public.link_order_customer(%L, %L, %L)', v_order, v_staff, '+916000999005'),
     'ORDER_EXPIRED_OR_CLOSED', 'a paid order cannot be linked to another customer');

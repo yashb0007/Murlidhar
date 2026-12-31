@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { GlideTabs } from '@/frontend/components/ui/GlideTabs';
+import { EraseCustomer } from '@/frontend/features/owner/EraseCustomer';
 import { OwnerHeader } from '@/frontend/features/owner/OwnerHeader';
+import { apiRequest } from '@/frontend/state/api';
 
 type DateRangeKey = 'today' | 'yesterday' | 'week';
 
@@ -33,15 +34,7 @@ export default function OwnerDashboardPage() {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    void fetch(`/api/owner/dashboard?range=${range}`, {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const result = await response.json() as DashboardData & { error?: string };
-        if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
-        return result;
-      })
+    void apiRequest<DashboardData>(`/api/owner/dashboard?range=${range}`, { signal: controller.signal })
       .then(setData)
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
@@ -74,10 +67,7 @@ export default function OwnerDashboardPage() {
 
         {error && (
           <div className="rounded-md bg-danger-tint p-md font-body text-body-sm text-danger" role="alert">
-            {error}{' '}
-            {error.includes('authentication') && (
-              <Link href="/counter/login" className="underline">Sign in</Link>
-            )}
+            {error}
           </div>
         )}
 
@@ -148,6 +138,8 @@ export default function OwnerDashboardPage() {
             </section>
           </div>
         </div>
+
+        <EraseCustomer />
       </main>
     </div>
   );

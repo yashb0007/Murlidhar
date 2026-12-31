@@ -11,6 +11,8 @@ const bodySchema = z.object({
   items: menuOrderItemsSchema,
   paymentMode: paymentModeSchema,
   applyReward: z.boolean().default(false),
+  // The same id on a retry returns the saved order instead of charging twice.
+  requestId: z.string().regex(/^[0-9a-f]{32}$/).optional(),
 });
 
 export async function POST(request: Request) {
@@ -36,6 +38,7 @@ export async function POST(request: Request) {
       parsed.data.items,
       parsed.data.paymentMode,
       parsed.data.applyReward,
+      parsed.data.requestId ?? null,
     ]);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {

@@ -1,5 +1,6 @@
 import 'server-only';
 import { Pool, type QueryResult, type QueryResultRow } from 'pg';
+import { databaseConfig } from '@/backend/server/database-config.mjs';
 
 const DATABASE_FUNCTIONS = [
   'create_customer_order',
@@ -22,6 +23,7 @@ const DATABASE_FUNCTIONS = [
   'save_daily_closeout',
   'create_owner_password_session',
   'provision_owner_user',
+  'erase_customer',
 ] as const;
 
 type DatabaseFunction = (typeof DATABASE_FUNCTIONS)[number];
@@ -31,11 +33,8 @@ let pool: Pool | undefined;
 export function getPostgresPool() {
   if (pool) return pool;
 
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error('DATABASE_URL is not configured.');
-
   pool = new Pool({
-    connectionString,
+    ...databaseConfig(),
     max: 5,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,

@@ -31,7 +31,7 @@ export default function PrivacyPage() {
           <div>
             <h2 className="font-h2 text-h3 text-ink mb-xs">How long we keep it</h2>
             <p>
-              Tokens expire after 30 minutes, but the order and its phone number remain in the shop database, as do visit and stamp records. Call us to ask for deletion.
+              Tokens expire after 30 minutes, but the order and its phone number remain in the shop database, as do visit and stamp records. Call us and we will delete your number, visits and stamps. Past bills stay without your number.
             </p>
           </div>
           <div>

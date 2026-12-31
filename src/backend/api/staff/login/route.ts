@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { readJson, serverErrorResponse } from '@/backend/server/api-response';
 import { callDatabaseFunction } from '@/backend/server/postgres';
+import { readLoginGuard, TOO_MANY_ATTEMPTS } from '@/backend/server/login-guard';
 import { hashStaffSession, staffSessionCookie } from '@/backend/server/staff-session';
 
 const loginSchema = z.object({
@@ -30,14 +31,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Staff authentication is not configured.' }, { status: 503 });
   }
 
-  const rateLimitPepper = process.env.RATE_LIMIT_PEPPER;
-  if (!rateLimitPepper || rateLimitPepper.length < 32) {
+  const guard = readLoginGuard(request);
+  if (!guard) {
     return NextResponse.json({ error: 'Staff login rate limiting is not configured.' }, { status: 503 });
   }
 
-  const clientIp = request.headers.get('x-real-ip')?.trim() || 'unknown';
   const pinMaterial = createHmac('sha256', pepper).update(parsed.data.pin).digest('hex');
-  const ipHash = createHmac('sha256', rateLimitPepper).update(clientIp).digest('hex');
   const sessionToken = randomBytes(32).toString('base64url');
 
   try {
@@ -55,12 +54,12 @@ export async function POST(request: Request) {
     }>(
       parsed.data.role === 'OWNER' ? 'create_local_test_staff_session' : 'create_staff_pin_session',
       parsed.data.role === 'OWNER'
-        ? [pinMaterial, parsed.data.role, ipHash, hashStaffSession(sessionToken)]
-        : [pinMaterial, ipHash, hashStaffSession(sessionToken)]
+        ? [pinMaterial, parsed.data.role, guard.ipHash, hashStaffSession(sessionToken)]
+        : [pinMaterial, guard.ipHash, hashStaffSession(sessionToken), guard.deviceHash]
     );
     if (!result?.ok || !result.staff) {
       return NextResponse.json(
-        { error: result?.rate_limited ? 'Too many attempts. Try again in 15 minutes.' : 'Invalid or inactive PIN.' },
+        { error: result?.rate_limited ? TOO_MANY_ATTEMPTS : 'Invalid or inactive PIN.' },
         { status: result?.rate_limited ? 429 : 401 }
       );
     }
@@ -75,6 +74,7 @@ export async function POST(request: Request) {
       },
     });
     response.headers.append('Set-Cookie', staffSessionCookie(sessionToken, SESSION_MAX_AGE));
+    response.headers.append('Set-Cookie', guard.deviceCookie);
     return response;
   } catch (error) {
     return serverErrorResponse(error);

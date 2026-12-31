@@ -21,6 +21,8 @@ const saveSchema = z.object({
 
 export const dynamic = 'force-dynamic';
 
+const indiaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+
 function getIndiaDayBounds(date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const utcMidnight = new Date(`${date}T00:00:00Z`);
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
     const auth = await requireStaff(request, ['OWNER']);
     if ('response' in auth) return auth.response;
     const date = new URL(request.url).searchParams.get('date')
-      ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      ?? indiaToday();
     const bounds = getIndiaDayBounds(date);
     if (!bounds) return NextResponse.json({ error: 'Date must use YYYY-MM-DD format.' }, { status: 400 });
 
@@ -100,8 +102,17 @@ export async function GET(request: Request) {
         )
         : Promise.resolve({ rows: [] }),
       orderIds.length
-        ? query<{ id: string; token_code: string; total_inr: number; reward_applied_inr: number }>(
-          'SELECT id, token_code, total_inr, reward_applied_inr FROM public.orders WHERE id = ANY($1::uuid[])',
+        ? query<{
+          id: string;
+          token_code: string;
+          total_inr: number;
+          reward_applied_inr: number;
+          status: string;
+          phone_last4: string | null;
+        }>(
+          `SELECT o.id, o.token_code, o.total_inr, o.reward_applied_inr, o.status, right(c.phone_e164, 4) AS phone_last4
+           FROM public.orders AS o LEFT JOIN public.customers AS c ON c.id = o.customer_id
+           WHERE o.id = ANY($1::uuid[])`,
           [orderIds]
         )
         : Promise.resolve({ rows: [] }),
@@ -109,9 +120,6 @@ export async function GET(request: Request) {
 
     const staffNames = new Map(staffResult.rows.map((staff) => [staff.id, staff.display_name]));
     const orderById = new Map(eventOrdersResult.rows.map((order) => [order.id, order]));
-    const voidedOrderIds = new Set(
-      events.filter((event) => event.action === 'ORDER_VOIDED').map((event) => event.entity_id)
-    );
     const auditEvents = events.map((event) => {
       const payload = (event.payload_json ?? {}) as Record<string, unknown>;
       const order = orderById.get(event.entity_id);
@@ -154,7 +162,7 @@ export async function GET(request: Request) {
         : typeof payload.reason === 'string'
           ? payload.reason
           : event.action === 'LINK_CUSTOMER'
-            ? `Phone ending ${payload.phoneLast4}`
+            ? order?.phone_last4 ? `Phone ending ${order.phone_last4}` : 'Phone deleted'
           : typeof payload.stampDelta === 'number'
             ? `${payload.stampDelta > 0 ? '+1 stamp' : 'Visit counted'} · ${mode}`
             : event.action;
@@ -171,11 +179,12 @@ export async function GET(request: Request) {
         tokenCode: typeof payload.tokenCode === 'string' ? payload.tokenCode : order?.token_code ?? '—',
         amountDeltaInr: amount,
         detail,
-        voided: voidedOrderIds.has(event.entity_id) && event.action !== 'ORDER_VOIDED',
+        voided: order?.status === 'VOIDED' && event.action !== 'ORDER_VOIDED',
       };
     });
     return NextResponse.json({
       date,
+      today: indiaToday(),
       cashTotalInr: orders.filter((order) => order.payment_mode === 'CASH').reduce((sum, order) => sum + order.total_inr - order.reward_applied_inr, 0),
       counterUpiTotalInr: orders.filter((order) => order.payment_mode === 'COUNTER_UPI').reduce((sum, order) => sum + order.total_inr - order.reward_applied_inr, 0),
       rewardsRedeemedInr: orders.reduce((sum, order) => sum + order.reward_applied_inr, 0),
@@ -195,6 +204,9 @@ export async function POST(request: Request) {
 
   const bounds = getIndiaDayBounds(parsed.data.date);
   if (!bounds) return NextResponse.json({ error: 'Date must use YYYY-MM-DD format.' }, { status: 400 });
+  if (parsed.data.date > indiaToday()) {
+    return NextResponse.json({ error: 'You cannot close out a future day.' }, { status: 400 });
+  }
   try {
     const auth = await requireStaff(request, ['OWNER']);
     if ('response' in auth) return auth.response;
