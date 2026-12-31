@@ -9,8 +9,9 @@ The project separates Next.js routing from UI, backend logic, and database asset
 - `src/frontend/state/` - client-side UI state and API-backed interactions.
 - `src/shared/` - domain types and the canonical menu configuration used across layers.
 - `src/backend/api/` - server-side HTTP handler implementations.
-- `src/backend/server/` - server-only Supabase access, authorization, validation, and response helpers.
+- `src/backend/server/` - server-only PostgreSQL access, authorization, validation, and response helpers.
 - `database/supabase/` - Supabase CLI config, migrations, and seed data.
+- `database/tests/` - SQL tests that roll back their own data.
 - `docs/` - current product, setup, architecture, API, and operations documentation.
 - `docs/reference/` - preserved design and architecture source material.
 - `docs/archive/` - zipped snapshots of earlier documentation.
@@ -20,5 +21,5 @@ The project separates Next.js routing from UI, backend logic, and database asset
 
 Keep API route adapters in `src/app/api/` because the Next.js App Router discovers
 handlers there. They should only re-export implementations from `src/backend/api/`.
-Never import backend modules into client components or expose the Supabase service
-role key to browser code.
+Never import backend modules into client components or expose the database
+connection string to browser code.

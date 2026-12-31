@@ -91,7 +91,7 @@ export default function CounterPage() {
     return base.filter(
       (t) =>
         t.tokenCode.toLowerCase().includes(q) ||
-        (t.phoneLast4 ?? '').includes(q)
+        (t.phoneLast4 ?? t.contactPhoneLast4 ?? '').includes(q)
     );
   }, [tab, waitingTokens, expiredTokens, doneTokens, search]);
 
@@ -365,7 +365,7 @@ export default function CounterPage() {
                         {t.tokenCode}
                       </span>
                       <span className="font-mono text-mono-sm text-muted tabular-nums">
-                        {`•••• ${t.phoneLast4 ?? '----'}`}
+                        {`•••• ${t.phoneLast4 ?? t.contactPhoneLast4 ?? '----'}`}
                       </span>
                     </div>
                     <span className="font-h2 text-h2 text-ink tabular-nums">
@@ -428,7 +428,7 @@ export default function CounterPage() {
                       {selectedToken.tokenCode}
                     </h2>
                     <span className="font-mono text-mono-sm text-muted tabular-nums">
-                      {`•••• ${selectedToken.phoneLast4 ?? '----'}`}
+                      {`•••• ${selectedToken.phoneLast4 ?? selectedToken.contactPhoneLast4 ?? '----'}`}
                     </span>
                   </div>
 
@@ -471,6 +471,7 @@ export default function CounterPage() {
                     key={selectedToken.id}
                     orderId={selectedToken.id}
                     phoneLast4={selectedToken.phoneLast4}
+                    contactPhoneLast4={selectedToken.contactPhoneLast4}
                   />
                 )}
               </div>

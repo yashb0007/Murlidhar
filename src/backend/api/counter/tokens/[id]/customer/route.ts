@@ -5,7 +5,8 @@ import { normalizeIndianPhone } from '@/backend/server/phone';
 import { callDatabaseFunction } from '@/backend/server/postgres';
 import { requireStaff } from '@/backend/server/staff-auth';
 
-const bodySchema = z.object({ phone: z.string().min(10).max(16) });
+// Without a phone, the number the customer typed with the online order is confirmed.
+const bodySchema = z.object({ phone: z.string().min(10).max(16).optional() });
 
 export async function PUT(
   request: Request,
@@ -17,8 +18,8 @@ export async function PUT(
   try {
     const auth = await requireStaff(request);
     if ('response' in auth) return auth.response;
-    const phone = normalizeIndianPhone(parsed.data.phone);
-    if (!phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
+    const phone = parsed.data.phone === undefined ? null : normalizeIndianPhone(parsed.data.phone);
+    if (parsed.data.phone !== undefined && !phone) return NextResponse.json({ error: 'Enter a valid Indian mobile number.' }, { status: 400 });
 
     const { id } = await context.params;
     const data = await callDatabaseFunction<unknown>('link_order_customer', [id, auth.staff.id, phone]);

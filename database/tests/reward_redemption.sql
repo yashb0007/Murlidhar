@@ -110,6 +110,12 @@ BEGIN
   PERFORM pg_temp.check_raises(
     format('SELECT public.link_order_customer(%L, %L, %L)', v_order, v_staff, '12345'),
     'INVALID_PHONE', 'linking needs a valid phone number');
+  PERFORM pg_temp.check_that((SELECT contact_phone_e164 = '+916000999099' AND customer_id IS NULL FROM public.orders WHERE id = v_order)
+      AND NOT EXISTS (SELECT 1 FROM public.customers WHERE phone_e164 = '+916000999099'),
+    'an online order keeps the typed phone without creating a customer');
+  PERFORM public.link_order_customer(v_order, v_staff, NULL);
+  PERFORM pg_temp.check_that((SELECT c.phone_e164 = '+916000999099' FROM public.orders o JOIN public.customers c ON c.id = o.customer_id WHERE o.id = v_order),
+    'confirming without a number saves the typed phone as the customer');
   PERFORM public.link_order_customer(v_order, v_staff, '+916000999004');
   v_result := public.approve_counter_order(v_order, v_staff, 'CASH', false, true);
   PERFORM pg_temp.check_that((v_result->>'paidInr')::int = 100 AND pg_temp.balance('+916000999004') = 1,

@@ -22,18 +22,18 @@ export default function PrivacyPage() {
         <section className="bg-surface border border-hairline rounded-lg p-md flex flex-col gap-md font-body text-body text-ink-2">
           <div>
             <h2 className="font-h2 text-[17px] font-semibold text-ink mb-xs">What we collect</h2>
-            <p>Online orders store the items and token details. The phone number entered for an online order is used for rate limiting and is not saved to a customer profile.</p>
+            <p>Online orders store the items, token details and the phone number you enter. If you confirm that number with the cashier, or give it for a walk-in order, we also keep a loyalty record with your visits and stamps.</p>
           </div>
           <div>
             <h2 className="font-h2 text-[17px] font-semibold text-ink mb-xs">Why we collect it</h2>
             <p>
-              To create your 30-minute counter token. Loyalty records are created only during in-person cashier orders; online phone verification and WhatsApp opt-in are not currently available.
+              To create your 30-minute counter token, help the cashier find your order, limit spam orders, and give you stamps. We do not send WhatsApp offers unless you opt in, and opt-in is not currently available.
             </p>
           </div>
           <div>
             <h2 className="font-h2 text-[17px] font-semibold text-ink mb-xs">How long we keep it</h2>
             <p>
-              Tokens expire after 30 minutes. Counter-created visit and stamp records remain in the shop database for business operations.
+              Tokens expire after 30 minutes, but the order and its phone number remain in the shop database, as do visit and stamp records. Call us to ask for deletion.
             </p>
           </div>
           <div>

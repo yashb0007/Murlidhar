@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { X, Minus, Plus } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
@@ -176,7 +177,8 @@ export function OrderSheet({ open, onClose }: OrderSheetProps) {
               <p className="font-label text-label text-danger">{phoneError}</p>
             ) : (
               <p className="font-body text-[13px] text-muted">
-                For loyalty enrollment, share your number with the cashier in person.
+                Saved with your order. Confirm it at the counter to collect stamps.{' '}
+                <Link href="/privacy" className="underline">Privacy</Link>
               </p>
             )}
           </div>

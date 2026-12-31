@@ -29,6 +29,7 @@ interface ApiTokenResponse {
   approvedAt?: string;
   createdAt: string;
   phoneLast4?: string | null;
+  contactPhoneLast4?: string | null;
 }
 
 interface ApprovalResult {
@@ -73,7 +74,7 @@ interface MurlidharState {
   refreshQueue: () => Promise<void>;
   quoteReward: (orderId: string) => Promise<RewardQuote | null>;
   quoteWalkInReward: (phone: string) => Promise<WalkInRewardQuote | null>;
-  linkOrderCustomer: (orderId: string, phone: string) => Promise<boolean>;
+  linkOrderCustomer: (orderId: string, phone?: string) => Promise<boolean>;
   approveToken: (tokenId: string, mode: PaymentMode, applyReward?: boolean) => Promise<ApprovalResult | null>;
   rejectToken: (tokenId: string, reason?: string) => Promise<boolean>;
   adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<void>;
@@ -115,6 +116,7 @@ function toOrderToken(token: ApiTokenResponse): OrderToken {
     items: token.items,
     totalInr: token.totalInr,
     phoneLast4: token.phoneLast4,
+    contactPhoneLast4: token.contactPhoneLast4,
     rewardAppliedInr: token.rewardAppliedInr,
     status: token.status,
     paymentMode: token.paymentMode,
@@ -170,7 +172,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       setTokens([]);
       return;
     }
-    const result = await apiRequest<{ orders: (ApiTokenResponse & { phoneLast4?: string | null })[] }>(
+    const result = await apiRequest<{ orders: ApiTokenResponse[] }>(
       '/api/counter/queue'
     );
     setTokens(result.orders.map(toOrderToken));
@@ -379,7 +381,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const linkOrderCustomer = async (orderId: string, phone: string) => {
+  const linkOrderCustomer = async (orderId: string, phone?: string) => {
     try {
       await apiRequest(`/api/counter/tokens/${encodeURIComponent(orderId)}/customer`, {
         method: 'PUT',

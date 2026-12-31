@@ -6,10 +6,11 @@ import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 interface LinkCustomerFormProps {
   orderId: string;
   phoneLast4?: string | null;
+  contactPhoneLast4?: string | null;
 }
 
-/** Attaches the phone a customer gives in person, so the order can earn and redeem stamps. */
-export function LinkCustomerForm({ orderId, phoneLast4 }: LinkCustomerFormProps) {
+/** Attaches the phone a customer confirms or gives in person, so the order can earn and redeem stamps. */
+export function LinkCustomerForm({ orderId, phoneLast4, contactPhoneLast4 }: LinkCustomerFormProps) {
   const { linkOrderCustomer } = useMurlidhar();
   const [editing, setEditing] = useState(false);
   const [phone, setPhone] = useState('');
@@ -30,12 +31,11 @@ export function LinkCustomerForm({ orderId, phoneLast4 }: LinkCustomerFormProps)
     );
   }
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const save = async (newPhone?: string) => {
     if (saving) return;
     setSaving(true);
     try {
-      if (await linkOrderCustomer(orderId, phone)) {
+      if (await linkOrderCustomer(orderId, newPhone)) {
         setPhone('');
         setEditing(false);
       }
@@ -44,8 +44,42 @@ export function LinkCustomerForm({ orderId, phoneLast4 }: LinkCustomerFormProps)
     }
   };
 
+  if (contactPhoneLast4 && !editing) {
+    return (
+      <div className="flex flex-col gap-xs">
+        <p className="font-body text-body-sm text-ink">
+          Ask for the last 4 digits of their number. They should say <strong>{contactPhoneLast4}</strong>.
+        </p>
+        <div className="flex flex-wrap gap-sm">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save()}
+            className="min-h-12 rounded-md border border-action px-md font-label text-label text-action disabled:opacity-50"
+          >
+            {saving ? 'Saving…' : 'Matches, link number'}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => setEditing(true)}
+            className="min-h-12 px-sm font-label text-label text-action underline disabled:opacity-50"
+          >
+            Use another number
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-xs">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(phone);
+      }}
+      className="flex flex-col gap-xs"
+    >
       <label htmlFor="loyalty-phone" className="font-label text-label text-ink">
         Customer mobile{' '}
         <span className="font-body text-body-sm font-normal text-muted">Optional · for loyalty stamps</span>

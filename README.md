@@ -36,4 +36,4 @@ npm run build
 - Customers pay in person; staff approve or reject orders at the counter.
 - The backend enforces order expiry; the UI does not show a countdown or order QR/scanner.
 - Staff sign in with server-validated PIN sessions.
-- Supabase service credentials are server-only.
+- Database credentials are server-only; Supabase's public API roles have no access.

@@ -7,7 +7,7 @@ This is a full-stack ordering and staff-operations app for a street food restaur
 ## Stack
 
 - Next.js App Router, React, TypeScript, and Tailwind CSS
-- Next.js API routes and Supabase (PostgreSQL, RLS, RPC)
+- Next.js API routes and PostgreSQL functions (Supabase-hosted in production)
 - Server-validated staff PIN sessions
 - Offline counter payments (Cash or Counter UPI); no online payment gateway
 - Cloudflare Turnstile for public order submission
@@ -18,11 +18,11 @@ This is a full-stack ordering and staff-operations app for a street food restaur
 - `src/app/` contains pages and the Next.js API route adapters.
 - `src/frontend/` contains UI components and client state.
 - `src/backend/api/` contains API handler implementations.
-- `src/backend/server/` contains server-only authorization, Supabase, validation, and response helpers.
+- `src/backend/server/` contains server-only authorization, PostgreSQL, validation, and response helpers.
 - `src/shared/` contains shared domain types and menu data.
 - `database/supabase/` contains database configuration, migrations, and seed data.
 
-Keep Supabase service credentials and staff authorization on the server. Do not import backend modules into client components.
+Keep database credentials and staff authorization on the server. Do not import backend modules into client components.
 
 ## Business and security rules
 
