@@ -51,6 +51,7 @@ interface WalkInRewardQuote {
 
 interface MurlidharState {
   menuItems: MenuItem[];
+  menuStatus: 'loading' | 'ready' | 'error';
   cart: Record<string, number>;
   tokens: OrderToken[];
   staffUsers: StaffUser[];
@@ -77,7 +78,7 @@ interface MurlidharState {
   linkOrderCustomer: (orderId: string, phone?: string) => Promise<boolean>;
   approveToken: (tokenId: string, mode: PaymentMode, applyReward?: boolean) => Promise<ApprovalResult | null>;
   rejectToken: (tokenId: string, reason?: string) => Promise<boolean>;
-  adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<void>;
+  adjustTokenItems: (tokenId: string, items: OrderItem[]) => Promise<boolean>;
   reviveAndApproveToken: (tokenId: string, mode: PaymentMode) => Promise<ApprovalResult | null>;
   createWalkInOrder: (items: OrderItem[], mode: PaymentMode, phone?: string, applyReward?: boolean) => Promise<OrderToken | null>;
   voidAuditEvent: (auditId: string, reason: string) => Promise<void>;
@@ -144,6 +145,7 @@ function staffFromApi(value: {
 
 export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [menuStatus, setMenuStatus] = useState<MurlidharState['menuStatus']>('loading');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartHydrated, setCartHydrated] = useState(false);
   const [tokens, setTokens] = useState<OrderToken[]>([]);
@@ -161,6 +163,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     const path = activeStaff?.role === 'OWNER' ? '/api/owner/menu' : '/api/menu?shop=murlidhar';
     const result = await apiRequest<ApiMenuResponse>(path);
     setMenuItems(result.items);
+    setMenuStatus('ready');
     const availableIds = new Set(result.items.filter((item) => item.isAvailable).map((item) => item.id));
     setCart((previous) => Object.fromEntries(
       Object.entries(previous).filter(([id, qty]) => qty > 0 && availableIds.has(id))
@@ -208,7 +211,10 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
   }, [reportError]);
 
   useEffect(() => {
-    void refreshMenu().catch(reportError);
+    void refreshMenu().catch((reason: unknown) => {
+      setMenuStatus((current) => (current === 'ready' ? current : 'error'));
+      reportError(reason);
+    });
   }, [refreshMenu, reportError]);
 
   useEffect(() => {
@@ -316,7 +322,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, staff };
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'Login failed.';
-      setError(message);
       return { ok: false, error: message };
     }
   };
@@ -334,7 +339,6 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, staff };
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'Owner sign-in failed.';
-      setError(message);
       return { ok: false, error: message };
     }
   };
@@ -426,13 +430,19 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const adjustTokenItems = (tokenId: string, items: OrderItem[]) => run(async () => {
-    await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/adjust`, {
-      method: 'PATCH',
-      body: JSON.stringify(items.map(({ menuItemId, qty }) => ({ menuItemId, qty }))),
-    });
-    await refreshQueue();
-  });
+  const adjustTokenItems = async (tokenId: string, items: OrderItem[]) => {
+    try {
+      await apiRequest(`/api/counter/tokens/${encodeURIComponent(tokenId)}/adjust`, {
+        method: 'PATCH',
+        body: JSON.stringify(items.map(({ menuItemId, qty }) => ({ menuItemId, qty }))),
+      });
+      await refreshQueue().catch(reportError);
+      return true;
+    } catch (reason) {
+      reportError(reason);
+      return false;
+    }
+  };
 
   const reviveAndApproveToken = async (tokenId: string, mode: PaymentMode) => {
     try {
@@ -539,6 +549,7 @@ export function MurlidharProvider({ children }: { children: React.ReactNode }) {
 
   const value: MurlidharState = {
     menuItems,
+    menuStatus,
     cart,
     tokens,
     staffUsers,

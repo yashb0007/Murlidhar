@@ -97,7 +97,7 @@ export function TurnstileWidget({ onVerify, resetKey }: TurnstileWidgetProps) {
   return (
     <div className="flex flex-col gap-xs">
       <div ref={containerRef} />
-      {message && <p className="font-label text-[12px] text-danger" role="status">{message}</p>}
+      {message && <p className="font-body text-caption text-danger" role="status">{message}</p>}
     </div>
   );
 }

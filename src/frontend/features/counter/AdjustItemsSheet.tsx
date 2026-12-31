@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Minus, Plus, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, Search, X } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
+import { Modal } from '@/frontend/components/ui/Modal';
+import { QtyStepper } from '@/frontend/components/ui/QtyStepper';
+import { StateButton } from '@/frontend/components/ui/StateButton';
 import { OrderItem, OrderToken } from '@/shared/types';
 
 interface AdjustItemsSheetProps {
@@ -17,199 +20,139 @@ export function AdjustItemsSheet({ token, onClose, onSaved }: AdjustItemsSheetPr
   const { menuItems, adjustTokenItems } = useMurlidhar();
   const [items, setItems] = useState<OrderItem[]>([]);
   const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (token) {
-      setItems(token.items.map((i) => ({ ...i })));
-      setSearch('');
-    }
+    if (!token) return;
+    setItems(token.items.map((item) => ({ ...item })));
+    setSearch('');
   }, [token]);
 
-  const searchResults = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return [];
+  const suggestions = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return menuItems
-      .filter((m) => m.isAvailable && m.name.toLowerCase().includes(q))
+      .filter((item) => item.isAvailable && (query ? item.name.toLowerCase().includes(query) : QUICK_ADDONS.includes(item.id)))
       .slice(0, 6);
   }, [menuItems, search]);
 
-  if (!token) return null;
+  const newTotal = items.reduce((sum, item) => sum + item.priceInr * item.qty, 0);
 
-  const newTotal = items.reduce((sum, i) => sum + i.priceInr * i.qty, 0);
-
-  const changeQty = (menuItemId: string, delta: number) => {
-    setItems((prev) =>
-      prev
-        .map((i) => (i.menuItemId === menuItemId ? { ...i, qty: i.qty + delta } : i))
-        .filter((i) => i.qty > 0)
-    );
-  };
-
-  const addMenuItem = (menuItemId: string) => {
-    const menu = menuItems.find((m) => m.id === menuItemId);
-    if (!menu) return;
-    setItems((prev) => {
-      const existing = prev.find((i) => i.menuItemId === menuItemId);
-      if (existing) {
-        return prev.map((i) =>
-          i.menuItemId === menuItemId ? { ...i, qty: i.qty + 1 } : i
-        );
+  const addItem = (id: string) => {
+    const menuItem = menuItems.find((item) => item.id === id);
+    setItems((previous) => {
+      if (previous.some((item) => item.menuItemId === id)) {
+        return previous.map((item) => (item.menuItemId === id ? { ...item, qty: item.qty + 1 } : item));
       }
-      return [
-        ...prev,
-        {
-          menuItemId: menu.id,
-          name: menu.name,
-          priceInr: menu.priceInr,
-          qty: 1,
-        },
-      ];
+      return menuItem
+        ? [...previous, { menuItemId: id, name: menuItem.name, priceInr: menuItem.priceInr, qty: 1 }]
+        : previous;
     });
   };
 
-  const handleSave = () => {
-    if (items.length === 0) return;
-    adjustTokenItems(token.id, items);
+  const removeItem = (id: string) =>
+    setItems((previous) =>
+      previous
+        .map((item) => (item.menuItemId === id ? { ...item, qty: item.qty - 1 } : item))
+        .filter((item) => item.qty > 0)
+    );
+
+  const handleSave = async () => {
+    if (!token || items.length === 0 || saving) return;
+    setSaving(true);
+    const saved = await adjustTokenItems(token.id, items);
+    setSaving(false);
+    if (!saved) return;
     onSaved(token.tokenCode, newTotal);
     onClose();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/40 flex justify-end"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="w-full max-w-md bg-surface h-full border-l border-hairline flex flex-col">
-        <header className="px-lg py-md border-b border-hairline flex items-center justify-between">
-          <div>
-            <h2 className="font-h2 text-h2 text-ink">Adjust {token.tokenCode}</h2>
-            <p className="font-body text-body-sm text-muted">
-              Prices come only from the live menu.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close adjust sheet"
-            className="w-tap h-tap rounded-full inline-flex items-center justify-center hover:bg-surface-2"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </header>
+    <Modal open={token !== null} onClose={onClose} variant="drawer" labelledBy="adjust-title" className="flex h-full w-full max-w-md flex-col">
+      <header className="flex items-center justify-between border-b border-hairline py-xs pl-lg pr-sm">
+        <h2 id="adjust-title" className="font-h2 text-h2 text-ink">Adjust {token?.tokenCode}</h2>
+        <button type="button" onClick={onClose} aria-label="Close adjust items" className="icon-btn">
+          <X className="h-5 w-5" />
+        </button>
+      </header>
 
-        <div className="flex-1 overflow-y-auto px-lg py-md flex flex-col gap-md">
-          {/* Current items */}
-          <ul className="divide-y divide-hairline">
-            {items.map((item) => (
-              <li key={item.menuItemId} className="py-sm flex items-center justify-between gap-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="font-body text-body text-ink font-semibold truncate">
-                    {item.name}
-                  </p>
-                  <p className="font-price text-body-sm text-muted tabular-nums">
-                    ₹{item.priceInr} × {item.qty} = ₹{item.priceInr * item.qty}
-                  </p>
-                </div>
-                <div className="inline-flex items-center border border-hairline rounded-md overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => changeQty(item.menuItemId, -1)}
-                    aria-label={`Decrease ${item.name}`}
-                    className="w-11 h-11 inline-flex items-center justify-center text-ink hover:bg-surface-2"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <span className="w-8 text-center font-price text-price tabular-nums">
-                    {item.qty}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => changeQty(item.menuItemId, 1)}
-                    aria-label={`Increase ${item.name}`}
-                    className="w-11 h-11 inline-flex items-center justify-center text-ink hover:bg-surface-2"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
+      <div className="flex flex-1 flex-col gap-lg overflow-y-auto px-lg py-md">
+        <ul>
+          {items.map((item) => (
+            <li key={item.menuItemId} className="flex items-center gap-md border-t border-hairline py-sm first:border-t-0">
+              <div className="min-w-0 flex-1">
+                <p className="font-body text-body font-semibold text-ink">{item.name}</p>
+                <p className="font-body text-caption tabular-nums text-muted">₹{item.priceInr} each</p>
+              </div>
+              <QtyStepper
+                name={item.name}
+                qty={item.qty}
+                onAdd={() => addItem(item.menuItemId)}
+                onRemove={() => removeItem(item.menuItemId)}
+              />
+              <span className="w-14 text-right font-price text-price tabular-nums text-ink">
+                ₹{item.priceInr * item.qty}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div>
+          <label className="field">
+            <Search className="h-5 w-5 shrink-0 text-muted" />
+            <input
+              type="search"
+              aria-label="Find a dish to add"
+              placeholder="Add a dish"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <ul className="pt-xs">
+            {suggestions.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  aria-label={`Add ${item.name}, ₹${item.priceInr}`}
+                  onClick={() => {
+                    addItem(item.id);
+                    setSearch('');
+                  }}
+                  className="flex min-h-tap w-full items-center gap-sm rounded-sm px-md text-left font-body text-body-sm text-ink hover:bg-surface-2"
+                >
+                  <span className="flex-1">{item.name}</span>
+                  <span className="tabular-nums text-muted">₹{item.priceInr}</span>
+                  <Plus className="h-4 w-4 text-brand-strong" />
+                </button>
               </li>
             ))}
           </ul>
-
-          {/* Search add item */}
-          <div className="flex flex-col gap-sm pt-xs">
-            <label className="flex items-center min-h-tap rounded-md bg-surface-2 border border-hairline px-md gap-sm">
-              <Search className="w-5 h-5 text-muted" />
-              <input
-                type="search"
-                placeholder="Add item..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-transparent border-0 p-0 font-input text-input text-ink focus:outline-none"
-              />
-            </label>
-
-            {searchResults.length > 0 && (
-              <div className="border border-hairline rounded-md divide-y divide-hairline bg-surface">
-                {searchResults.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      addMenuItem(m.id);
-                      setSearch('');
-                    }}
-                    className="w-full px-md py-sm flex items-center justify-between text-left hover:bg-surface-2"
-                  >
-                    <span className="font-body text-body-sm text-ink">{m.name}</span>
-                    <span className="font-price text-body-sm text-action tabular-nums">
-                      + ₹{m.priceInr}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Quick chips */}
-            <div className="flex flex-wrap gap-xs">
-              {QUICK_ADDONS.map((id) => {
-                const m = menuItems.find((x) => x.id === id);
-                if (!m) return null;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => addMenuItem(m.id)}
-                    className="px-md py-2 rounded-full bg-surface-2 border border-hairline font-label text-label text-ink hover:bg-brand-tint hover:border-brand"
-                  >
-                    + {m.name} ₹{m.priceInr}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {search && suggestions.length === 0 && (
+            <p className="px-md font-body text-body-sm text-muted">No available dish matches.</p>
+          )}
         </div>
-
-        <footer className="px-lg py-md border-t border-hairline bg-surface-2 flex flex-col gap-sm">
-          <div className="flex items-center justify-between">
-            <span className="font-body text-body-sm text-muted">Updated total</span>
-            <span className="font-h2 text-h2 text-ink tabular-nums">
-              Was ₹{token.totalInr} → Now ₹{newTotal}
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={items.length === 0}
-            onClick={handleSave}
-            className="w-full h-14 rounded-md bg-action text-surface font-h2 text-h2 disabled:opacity-50"
-          >
-            Save changes
-          </button>
-          <p className="font-body text-[12px] text-muted text-center">
-            The customer&apos;s screen updates. Lowering a bill is flagged in the closeout.
-          </p>
-        </footer>
       </div>
-    </div>
+
+      <footer className="flex flex-col gap-sm border-t border-hairline px-lg py-md">
+        <p className="flex items-baseline justify-between">
+          <span className="font-body text-body-sm text-muted">
+            New total{token && token.totalInr !== newTotal ? `, was ₹${token.totalInr}` : ''}
+          </span>
+          <span className="font-h1 text-h1 tabular-nums text-ink">₹{newTotal}</span>
+        </p>
+        <StateButton
+          type="button"
+          state={saving ? 'busy' : 'idle'}
+          busyLabel="Saving…"
+          disabled={items.length === 0}
+          onClick={() => void handleSave()}
+          className="btn-lg btn-primary w-full"
+        >
+          Save changes
+        </StateButton>
+        <p className="text-center font-body text-caption text-muted">
+          Updates the customer&apos;s screen. Lower bills are flagged in the closeout.
+        </p>
+      </footer>
+    </Modal>
   );
 }

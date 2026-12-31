@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { GlideTabs } from '@/frontend/components/ui/GlideTabs';
 import { OwnerHeader } from '@/frontend/features/owner/OwnerHeader';
 
 type DateRangeKey = 'today' | 'yesterday' | 'week';
@@ -16,10 +17,10 @@ interface DashboardData {
   hourly: { hour: string; orders: number }[];
 }
 
-const RANGES: { key: DateRangeKey; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: 'week', label: 'Last 7 days' },
+const RANGES: { value: DateRangeKey; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'week', label: 'Last 7 days' },
 ];
 
 export default function OwnerDashboardPage() {
@@ -56,30 +57,23 @@ export default function OwnerDashboardPage() {
   const maxDish = Math.max(1, ...(data?.dishes.map((dish) => dish.count) ?? []));
   const maxHour = Math.max(1, ...(data?.hourly.map((hour) => hour.orders) ?? []));
 
-  return (
-    <div className="min-h-screen bg-surface-2 flex flex-col">
-      <OwnerHeader title={data?.label ?? 'Owner dashboard'} />
+  const metrics = [
+    { label: 'Paid orders', value: data?.orders },
+    { label: 'Repeat customers', value: data && `${data.repeatRate}%` },
+    { label: 'Stamps given', value: data?.stamps },
+    { label: 'Rewards used', value: data?.rewards },
+  ];
+  const emptyText = loading ? 'Loading sales…' : 'No paid orders in this period.';
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-tablet-gutter flex flex-col gap-lg">
-        <div className="flex flex-wrap items-center gap-xs">
-          {RANGES.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setRange(key)}
-              className={`min-h-tap px-md rounded-full font-label text-label ${
-                range === key
-                  ? 'bg-action text-surface'
-                  : 'bg-surface border border-hairline text-ink-2 hover:bg-surface-2'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+  return (
+    <div className="flex min-h-screen flex-col bg-surface-2">
+      <OwnerHeader title="Dashboard" detail={data?.label} />
+
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-lg px-md py-lg sm:px-tablet-gutter">
+        <GlideTabs label="Period" tabs={RANGES} value={range} onChange={setRange} />
 
         {error && (
-          <div className="rounded-md border border-danger/30 bg-danger-tint p-md text-danger" role="alert">
+          <div className="rounded-md bg-danger-tint p-md font-body text-body-sm text-danger" role="alert">
             {error}{' '}
             {error.includes('authentication') && (
               <Link href="/counter/login" className="underline">Sign in</Link>
@@ -87,75 +81,73 @@ export default function OwnerDashboardPage() {
           </div>
         )}
 
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-md">
-          {[
-            { label: 'Paid orders', value: data?.orders ?? 0, color: 'text-ink' },
-            { label: 'Repeat customers', value: `${data?.repeatRate ?? 0}%`, color: 'text-ink' },
-            { label: 'Stamps given', value: data?.stamps ?? 0, color: 'text-brand' },
-            { label: 'Rewards used', value: data?.rewards ?? 0, color: 'text-ink' },
-          ].map((metric) => (
-            <div key={metric.label} className="bg-surface border border-hairline rounded-lg p-md">
-              <p className="font-label text-label text-muted">{metric.label}</p>
-              <p className={`font-display text-[36px] font-bold tabular-nums mt-xs ${metric.color}`}>
-                {loading ? '—' : metric.value}
-              </p>
-            </div>
-          ))}
-        </section>
-
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-lg">
-          <div className="lg:col-span-8 bg-surface border border-hairline rounded-lg p-lg flex flex-col gap-md">
-            <h2 className="font-h2 text-h2 text-ink">Top dishes</h2>
-            {data?.dishes.length ? (
-              <div className="flex flex-col gap-sm">
-                {data.dishes.map((dish) => (
-                  <div key={dish.name} className="flex items-center gap-md">
-                    <span className="w-32 font-body text-body-sm text-ink shrink-0">{dish.name}</span>
-                    <div className="flex-1 h-7 bg-surface-2 rounded-sm overflow-hidden border border-hairline">
-                      <div className="h-full bg-brand rounded-sm" style={{ width: `${Math.round((dish.count / maxDish) * 100)}%` }} />
-                    </div>
-                    <span className="w-10 text-right font-price text-price text-ink tabular-nums">{dish.count}</span>
-                  </div>
-                ))}
+        {/* Keep the previous period on screen, dimmed, while the next one loads. */}
+        <div
+          aria-busy={loading}
+          className={`flex flex-col gap-lg transition-opacity duration-200 ${loading && data ? 'opacity-50' : ''}`}
+        >
+          <dl className="card grid grid-cols-2 lg:grid-cols-4">
+            {metrics.map((metric, index) => (
+              <div
+                key={metric.label}
+                className={`flex flex-col-reverse border-hairline p-md sm:p-lg ${index % 2 ? 'border-l' : ''} ${
+                  index > 1 ? 'border-t lg:border-t-0' : ''
+                } ${index === 2 ? 'lg:border-l' : ''}`}
+              >
+                <dt className="mt-xs font-body text-body-sm text-muted">{metric.label}</dt>
+                <dd className="font-display text-display tabular-nums text-ink">
+                  {metric.value ?? (loading ? <span className="skeleton block h-[42px] w-16" /> : '—')}
+                </dd>
               </div>
-            ) : (
-              <p className="font-body text-body-sm text-muted">
-                {loading ? 'Loading sales data…' : 'No paid orders in this period.'}
-              </p>
-            )}
-          </div>
+            ))}
+          </dl>
 
-          <div className="lg:col-span-4 bg-surface border border-hairline rounded-lg p-lg flex flex-col justify-between gap-md">
-            <div>
-              <h2 className="font-h2 text-h2 text-ink">WhatsApp win-back</h2>
-              <p className="font-body text-body-sm text-muted mt-sm">
-                Campaign counts are not available yet. Messages are only sent to opted-in customers.
-              </p>
-            </div>
-          </div>
-        </section>
+          <div className="grid items-start gap-lg lg:grid-cols-12">
+            <section className="card p-md sm:p-lg lg:col-span-7">
+              <h2 className="font-h2 text-h3 text-ink">Top dishes</h2>
+              {data?.dishes.length ? (
+                <ol className="mt-md flex flex-col gap-3">
+                  {data.dishes.map((dish) => (
+                    <li key={dish.name} className="grid grid-cols-[1fr_auto] gap-x-md gap-y-xs">
+                      <span className="font-body text-body-sm text-ink">{dish.name}</span>
+                      <span className="font-price text-price tabular-nums text-ink">{dish.count}</span>
+                      <span className="col-span-2 h-2">
+                        <span
+                          className={`block h-full rounded-r-[4px] ${dish.count === maxDish ? 'bg-brand' : 'bg-control'}`}
+                          style={{ width: `${(dish.count / maxDish) * 100}%` }}
+                        />
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-sm font-body text-body-sm text-muted">{emptyText}</p>
+              )}
+            </section>
 
-        <section className="bg-surface border border-hairline rounded-lg p-lg flex flex-col gap-md">
-          <h2 className="font-h2 text-h2 text-ink">Paid orders by hour</h2>
-          {data?.hourly.length ? (
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-sm items-end min-h-40 pt-md">
-              {data.hourly.map((hour) => (
-                <div key={hour.hour} className="flex flex-col items-center gap-xs h-full justify-end">
-                  <span className="font-label text-[12px] text-ink tabular-nums">{hour.orders}</span>
-                  <div
-                    className="w-full max-w-[44px] bg-action rounded-t-sm min-h-1"
-                    style={{ height: `${Math.max(3, Math.round((hour.orders / maxHour) * 100))}%` }}
-                  />
-                  <span className="font-label text-[12px] text-muted">{hour.hour}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="font-body text-body-sm text-muted">
-              {loading ? 'Loading sales data…' : 'No paid orders in this period.'}
-            </p>
-          )}
-        </section>
+            <section className="card p-md sm:p-lg lg:col-span-5">
+              <h2 className="font-h2 text-h3 text-ink">Paid orders by hour</h2>
+              {data?.hourly.length ? (
+                <ol className="mt-md flex flex-col gap-sm">
+                  {data.hourly.map((hour) => (
+                    <li key={hour.hour} className="grid grid-cols-[56px_1fr_32px] items-center gap-sm">
+                      <span className="font-body text-caption tabular-nums text-muted">{hour.hour}</span>
+                      <span className="h-3">
+                        <span
+                          className={`block h-full min-w-0.5 rounded-r-[4px] ${hour.orders === maxHour ? 'bg-brand' : 'bg-control'}`}
+                          style={{ width: `${(hour.orders / maxHour) * 100}%` }}
+                        />
+                      </span>
+                      <span className="text-right font-price text-body-sm tabular-nums text-ink">{hour.orders}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-sm font-body text-body-sm text-muted">{emptyText}</p>
+              )}
+            </section>
+          </div>
+        </div>
       </main>
     </div>
   );

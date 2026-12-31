@@ -1,19 +1,71 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import {
-  ArrowLeft,
-  Phone,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Info,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Info, Phone, XCircle } from 'lucide-react';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { SHOP_INFO } from '@/shared/menu-data';
 import { OrderToken } from '@/shared/types';
+
+const STEPS = ['Order placed', 'Pay at counter', 'Paid'];
+
+function OrderProgress({ paid }: { paid: boolean }) {
+  const current = paid ? STEPS.length : 1;
+  return (
+    <ol className="grid grid-cols-3">
+      {STEPS.map((step, index) => (
+        <li
+          key={step}
+          aria-current={index === current ? 'step' : undefined}
+          className={`relative flex flex-col items-center gap-sm text-center font-label text-caption ${
+            index <= current ? 'text-ink' : 'text-muted'
+          }`}
+        >
+          {index > 0 && (
+            <span className="absolute right-1/2 top-3 h-0.5 w-full bg-hairline">
+              <span
+                className={`block h-full origin-left bg-success transition-transform duration-300 ease-out ${
+                  index < current ? '' : index === current ? 'scale-x-50' : 'scale-x-0'
+                }`}
+              />
+            </span>
+          )}
+          <span
+            className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+              index < current
+                ? 'border-success bg-success text-surface'
+                : index === current
+                  ? 'border-brand bg-surface'
+                  : 'border-control bg-surface'
+            }`}
+          >
+            {index < current && <Check className="pop h-3.5 w-3.5" strokeWidth={3} />}
+            {index === current && <span className="h-2 w-2 rounded-full bg-brand" />}
+          </span>
+          {step}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-surface-2 pb-xl">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-xs border-b border-hairline bg-surface px-xs py-xs">
+        <Link href="/" aria-label="Back to menu" className="icon-btn">
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="truncate font-h2 text-h3 text-ink">{SHOP_INFO.name}</h1>
+        <a href={SHOP_INFO.phoneHref} aria-label={`Call ${SHOP_INFO.phone}`} className="icon-btn">
+          <Phone className="h-5 w-5" />
+        </a>
+      </header>
+      <main className="flex flex-1 flex-col gap-md px-phone-gutter py-md">{children}</main>
+    </div>
+  );
+}
 
 export default function TokenPage() {
   const params = useParams<{ uuid: string }>();
@@ -40,166 +92,119 @@ export default function TokenPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen max-w-md mx-auto bg-surface-2 p-phone-gutter flex items-center justify-center">
-        <p className="font-body text-body text-muted">Loading your order…</p>
-      </div>
+      <Frame>
+        <div role="status" aria-label="Loading your order" className="card flex flex-col items-center gap-md p-lg">
+          <div className="skeleton h-4 w-24" />
+          <div className="skeleton h-[60px] w-52" />
+          <div className="skeleton h-7 w-40" />
+          <div className="skeleton h-14 w-full" />
+        </div>
+      </Frame>
     );
   }
 
   if (!token) {
     return (
-      <div className="min-h-screen max-w-md mx-auto bg-surface-2 p-phone-gutter flex flex-col items-center justify-center gap-md text-center">
-        <p className="font-h2 text-h2 text-ink">Token not found</p>
-        <Link
-          href="/"
-          className="inline-flex items-center justify-center min-h-tap px-md rounded-md bg-action text-surface font-label text-label"
-        >
-          Back to menu
-        </Link>
-      </div>
+      <Frame>
+        <div className="card flex flex-col items-center gap-md p-lg text-center">
+          <h2 className="font-h2 text-h2 text-ink">Order not found</h2>
+          <p className="font-body text-body-sm text-muted">Check the link, or ask the cashier to find your order.</p>
+          <Link href="/" className="btn btn-primary w-full">Back to menu</Link>
+        </div>
+      </Frame>
     );
   }
 
-  const isExpired = token.status === 'EXPIRED';
-  const isApproved = token.status === 'APPROVED_PAID';
-  const isRejected = token.status === 'REJECTED' || token.status === 'VOIDED';
+  const paid = token.status === 'APPROVED_PAID';
+  const closed = token.status === 'REJECTED' || token.status === 'VOIDED';
+  const expired = token.status === 'EXPIRED';
+  const rewardInr = token.rewardAppliedInr || 0;
+  const toPay = token.totalInr - rewardInr;
 
   return (
-    <div className="min-h-screen max-w-md mx-auto bg-surface-2 flex flex-col pb-xl">
-      {/* Slim Header */}
-      <header className="sticky top-0 z-20 bg-surface border-b border-hairline px-phone-gutter py-sm flex items-center justify-between gap-sm">
-        <Link
-          href="/"
-          aria-label="Back to menu"
-          className="w-tap h-tap inline-flex items-center justify-center rounded-full text-ink hover:bg-surface-2"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div className="min-w-0 text-center">
-          <h1 className="font-h2 text-[17px] font-bold text-ink truncate">
-            {SHOP_INFO.name}
-          </h1>
+    <Frame>
+      <section className="card rise-in flex flex-col gap-lg p-lg" aria-live="polite">
+        <div className="flex flex-col items-center gap-sm text-center">
+          <p className="font-body text-body-sm text-muted">Your order number</p>
+          <p className={`font-display text-token tabular-nums ${closed || expired ? 'text-muted' : 'text-ink'}`}>
+            {token.tokenCode}
+          </p>
+          {paid && (
+            <p className="flex items-center gap-sm font-h2 text-h2 text-success">
+              <CheckCircle2 className="pop h-6 w-6" />
+              Paid ₹{toPay} by {token.paymentMode === 'COUNTER_UPI' ? 'UPI' : 'cash'}
+            </p>
+          )}
+          {!paid && !closed && !expired && (
+            <>
+              <p className="font-h2 text-h2 text-ink">Pay ₹{toPay} at the counter</p>
+              <p className="font-body text-body-sm text-muted">Show this number. Cash or UPI.</p>
+            </>
+          )}
         </div>
-        <a
-          href={SHOP_INFO.phoneHref}
-          aria-label={`Call ${SHOP_INFO.phone}`}
-          className="w-tap h-tap inline-flex items-center justify-center rounded-full bg-surface-2 text-ink border border-hairline"
-        >
-          <Phone className="w-5 h-5" />
-        </a>
-      </header>
 
-      <main className="flex-1 px-phone-gutter py-md flex flex-col gap-md">
-        {/* Status Banners */}
-        {isApproved && (
-          <div className="rounded-lg bg-success-tint border border-success/30 p-md flex flex-col gap-sm">
-            <div className="flex items-center gap-sm text-success">
-              <CheckCircle2 className="w-6 h-6 shrink-0" />
+        {(closed || expired) && (
+          <div className="flex flex-col gap-md rounded-sm bg-danger-tint p-md">
+            <div className="flex gap-sm text-danger">
+              {expired ? <AlertTriangle className="h-5 w-5 shrink-0" /> : <XCircle className="h-5 w-5 shrink-0" />}
               <div>
-                <p className="font-h2 text-[18px] font-bold">
-                  Payment approved · {token.paymentMode === 'COUNTER_UPI' ? 'UPI' : 'Cash'} ₹
-                  {token.totalInr - (token.rewardAppliedInr || 0)}
+                <p className="font-body text-body font-semibold">
+                  {expired
+                    ? 'This order has expired'
+                    : token.status === 'VOIDED'
+                      ? 'Order voided'
+                      : 'Order rejected, not paid'}
                 </p>
-                <p className="font-body text-body-sm">
-                  Stamp eligibility is confirmed by the cashier after payment.
+                <p className="font-body text-body-sm text-ink-2">
+                  {expired
+                    ? 'If you already paid, ask the cashier to look up this number.'
+                    : token.rejectReason || 'Place a new order if you still want food.'}
                 </p>
               </div>
             </div>
+            <Link href="/" className="btn btn-secondary w-full">Order again</Link>
           </div>
         )}
 
-        {isRejected && (
-          <div className="rounded-lg bg-danger-tint border border-danger/30 p-md flex flex-col gap-sm">
-            <div className="flex items-center gap-sm text-danger">
-              <XCircle className="w-6 h-6 shrink-0" />
-              <div>
-                <p className="font-h2 text-[18px] font-bold">
-                  {token.status === 'VOIDED' ? 'Order voided' : 'Token rejected — not paid'}
-                </p>
-                <p className="font-body text-body-sm">
-                  {token.rejectReason || 'Please place a fresh order if you still want food.'}
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/"
-              className="w-full min-h-tap rounded-md bg-surface border border-danger text-danger font-label text-label inline-flex items-center justify-center"
-            >
-              Order again
-            </Link>
-          </div>
-        )}
+        {!closed && !expired && <OrderProgress paid={paid} />}
+      </section>
 
-        {isExpired && !isApproved && !isRejected && (
-          <div className="rounded-lg bg-danger-tint border border-danger/30 p-md flex flex-col gap-xs text-danger">
-            <div className="flex items-center gap-sm">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <p className="font-h2 text-[18px] font-bold">This order has expired</p>
-            </div>
-            <p className="font-body text-body-sm text-ink-2">
-              If you already paid, ask the cashier to look up this order.
-            </p>
-          </div>
-        )}
-
-        {token.adjustedNote && (
-          <div className="rounded-md bg-action-tint border border-action/20 px-md py-sm flex items-center gap-sm text-action">
-            <Info className="w-5 h-5 shrink-0" />
-            <span className="font-body text-body-sm font-medium">{token.adjustedNote}</span>
-          </div>
-        )}
-
-        {/* Order number */}
-        <section className="bg-surface border border-hairline rounded-lg p-lg flex flex-col items-center text-center gap-md">
-          <div>
-            <p className="font-label text-label text-muted uppercase tracking-wider">Your token</p>
-            <p className="font-token text-token text-ink tabular-nums mt-xs">
-              {token.tokenCode}
-            </p>
-          </div>
-
-          <p className="font-body text-body-sm text-muted">
-            Show this order number at the counter and pay in person.
-          </p>
-        </section>
-
-        {/* Offline Pay Instruction */}
-        {!isApproved && !isRejected && (
-          <div className="rounded-md bg-action-tint border border-action/20 p-md text-action">
-            <p className="font-body text-body-sm font-medium">
-              Pay ₹{token.totalInr} by Cash or Counter UPI at the counter. The cashier will approve it here.
-            </p>
-          </div>
-        )}
-
-        {/* Itemized Breakdown */}
-        <section className="bg-surface border border-hairline rounded-lg p-md flex flex-col gap-sm">
-          <h2 className="font-h2 text-[17px] font-semibold text-ink">Order items</h2>
-          <ul className="divide-y divide-hairline">
-            {token.items.map((item) => (
-              <li key={item.menuItemId} className="py-sm flex items-center justify-between gap-sm">
-                <span className="font-body text-body text-ink">
-                  {item.name} ×{item.qty}
-                </span>
-                <span className="font-price text-price text-ink tabular-nums">
-                  ₹{item.priceInr * item.qty}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="border-t border-hairline pt-sm flex items-center justify-between">
-            <span className="font-h2 text-h2 text-ink">Total</span>
-            <span className="font-h2 text-h2 text-ink tabular-nums">₹{token.totalInr}</span>
-          </div>
-          <p className="font-body text-body-sm text-muted pt-xs">
-            Ask the cashier about loyalty enrollment; this token does not reveal personal stamp history.
-          </p>
-        </section>
-
-        <p className="font-body text-[13px] text-muted text-center">
-          Order status refreshes automatically.
+      {token.adjustedNote && (
+        <p className="card rise-in flex gap-sm p-md font-body text-body-sm text-ink">
+          <Info className="h-5 w-5 shrink-0 text-muted" />
+          {token.adjustedNote}
         </p>
-      </main>
-    </div>
+      )}
+
+      <section className="card p-md">
+        <h2 className="font-h2 text-h3 text-ink">Order items</h2>
+        <ul className="pt-xs">
+          {token.items.map((item) => (
+            <li key={item.menuItemId} className="flex items-baseline justify-between gap-sm py-sm">
+              <span className="font-body text-body text-ink">
+                {item.name} <span className="text-muted">×{item.qty}</span>
+              </span>
+              <span className="font-price text-price tabular-nums text-ink">₹{item.priceInr * item.qty}</span>
+            </li>
+          ))}
+          {rewardInr > 0 && (
+            <li className="flex items-baseline justify-between gap-sm py-sm font-body text-body text-success">
+              Stamp reward
+              <span className="font-price text-price tabular-nums">−₹{rewardInr}</span>
+            </li>
+          )}
+        </ul>
+        <p className="flex items-baseline justify-between border-t border-hairline pt-3 font-h2 text-h3 text-ink">
+          Total
+          <span className="tabular-nums">₹{toPay}</span>
+        </p>
+      </section>
+
+      {!paid && !closed && (
+        <p className="text-center font-body text-caption text-muted">
+          Confirm your mobile number with the cashier to collect stamps.
+        </p>
+      )}
+    </Frame>
   );
 }

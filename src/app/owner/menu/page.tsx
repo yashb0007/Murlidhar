@@ -1,11 +1,23 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Search, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { Modal } from '@/frontend/components/ui/Modal';
+import { Switch } from '@/frontend/components/ui/Switch';
 import { OwnerHeader } from '@/frontend/features/owner/OwnerHeader';
 import { useMurlidhar } from '@/frontend/state/murlidhar-store';
 import { MENU_CATEGORIES } from '@/shared/menu-data';
 import { MealWindow, MenuCategory, MenuItem } from '@/shared/types';
+
+const MEAL_WINDOWS: { value: MealWindow; label: string }[] = [
+  { value: 'breakfast', label: 'Breakfast (7:00–11:30)' },
+  { value: 'main_course', label: 'Main course (11:30–23:00)' },
+  { value: 'all_day', label: 'All day' },
+];
+
+const MEAL_OPTIONS = MEAL_WINDOWS.map(({ value, label }) => (
+  <option key={value} value={value}>{label}</option>
+));
 
 export default function OwnerMenuPage() {
   const {
@@ -67,19 +79,19 @@ export default function OwnerMenuPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-2 flex flex-col pb-xl">
-      <OwnerHeader title="Menu manager & availability" />
+    <div className="flex min-h-screen flex-col bg-surface-2">
+      <OwnerHeader title="Menu" detail={menuItems.length ? `${menuItems.length} dishes` : undefined} />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-tablet-gutter flex flex-col gap-md">
-        <div className="flex flex-wrap items-center justify-between gap-sm">
-          <label className="flex items-center min-h-tap rounded-md bg-surface border border-hairline px-md gap-sm flex-1 max-w-sm">
-            <Search className="w-5 h-5 text-muted" />
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-lg px-md py-lg sm:px-tablet-gutter">
+        <div className="flex items-center justify-between gap-md">
+          <label className="field max-w-sm">
+            <Search className="h-5 w-5 shrink-0 text-muted" />
             <input
               type="search"
-              placeholder={`Search ${menuItems.length} items...`}
+              aria-label="Search dishes"
+              placeholder="Search dishes"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-transparent border-0 p-0 font-input text-input text-ink focus:outline-none"
             />
           </label>
           <button
@@ -88,228 +100,193 @@ export default function OwnerMenuPage() {
               setAddError('');
               setAddOpen(true);
             }}
-            className="min-h-tap px-md rounded-md bg-action text-surface font-label text-label inline-flex items-center gap-xs"
+            className="btn btn-primary shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add item</span>
+            <Plus className="h-4 w-4" />
+            Add dish
           </button>
         </div>
 
-        <div className="flex flex-col gap-lg">
-          {MENU_CATEGORIES.map((cat) => {
-            const items = filtered.filter((i) => i.category === cat);
-            if (items.length === 0) return null;
-            return (
-              <section
-                key={cat}
-                className="bg-surface border border-hairline rounded-lg overflow-hidden"
-              >
-                <div className="px-lg py-sm bg-surface-2 border-b border-hairline flex items-center justify-between">
-                  <h2 className="font-h2 text-[17px] font-semibold text-ink">
-                    {cat} ({items.length})
-                  </h2>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[720px]">
-                    <thead>
-                      <tr className="border-b border-hairline font-mono text-[12px] text-muted">
-                        <th className="py-sm px-lg">Item</th>
-                        <th className="py-sm px-md">Price (₹)</th>
-                        <th className="py-sm px-md">Meal time</th>
-                        <th className="py-sm px-lg text-right">Available</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-hairline font-body text-body-sm">
-                      {items.map((item) => (
-                        <tr key={item.id}>
-                          <td className="py-sm px-lg font-medium text-ink">
-                            {item.name}
-                          </td>
-                          <td className="py-sm px-md">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingItem(item);
-                                setDraftPrice(String(item.priceInr));
-                              }}
-                              className="px-sm py-1 rounded border border-hairline font-price tabular-nums hover:border-action hover:text-action"
-                            >
-                              ₹{item.priceInr}
-                            </button>
-                          </td>
-                          <td className="py-sm px-md">
-                            <select
-                              aria-label={`Meal time for ${item.name}`}
-                              value={item.mealWindow}
-                              onChange={(e) =>
-                                updateMenuItemMealWindow(
-                                  item.id,
-                                  e.target.value as MealWindow
-                                )
-                              }
-                              className="rounded border border-hairline bg-surface px-sm py-1 text-muted focus:border-action focus:outline-none focus:ring-1 focus:ring-action"
-                            >
-                              <option value="breakfast">Breakfast (7:00–11:30)</option>
-                              <option value="main_course">Main course (11:30–23:00)</option>
-                              <option value="all_day">All day</option>
-                            </select>
-                          </td>
-                          <td className="py-sm px-lg text-right">
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={item.isAvailable}
-                              onClick={() => toggleMenuItemAvailability(item.id)}
-                              className={`w-12 h-7 rounded-full transition-colors p-1 inline-flex items-center ${
-                                item.isAvailable
-                                  ? 'bg-success justify-end'
-                                  : 'bg-hairline justify-start'
-                              }`}
-                            >
-                              <span className="w-5 h-5 rounded-full bg-surface shadow-sm" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            );
-          })}
-        </div>
+        {search.trim() && filtered.length === 0 && (
+          <p className="card p-lg text-center font-body text-body text-muted">
+            No dishes match &ldquo;{search.trim()}&rdquo;.
+          </p>
+        )}
+
+        {MENU_CATEGORIES.map((cat) => {
+          const items = filtered.filter((i) => i.category === cat);
+          if (items.length === 0) return null;
+          return (
+            <section key={cat} className="card overflow-x-auto">
+              <h2 className="flex items-baseline gap-sm px-md pt-md font-h2 text-h3 text-ink sm:px-lg">
+                {cat}
+                <span className="font-body text-body-sm font-normal tabular-nums text-muted">{items.length}</span>
+              </h2>
+              <table className="w-full min-w-[640px] table-fixed text-left">
+                <thead>
+                  <tr className="border-b border-hairline">
+                    <th className="th w-[38%] px-md sm:px-lg">Dish</th>
+                    <th className="th w-[14%]">Price</th>
+                    <th className="th w-[34%]">Meal time</th>
+                    <th className="th w-[14%] px-md text-right sm:px-lg">On menu</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline font-body text-body-sm">
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <td className={`px-md py-sm font-medium sm:px-lg ${item.isAvailable ? 'text-ink' : 'text-muted'}`}>
+                        {item.name}
+                      </td>
+                      <td className="py-sm">
+                        <button
+                          type="button"
+                          aria-label={`Change price of ${item.name}, ₹${item.priceInr}`}
+                          onClick={() => {
+                            setEditingItem(item);
+                            setDraftPrice(String(item.priceInr));
+                          }}
+                          className="btn btn-sm btn-secondary font-price text-price tabular-nums"
+                        >
+                          ₹{item.priceInr}
+                        </button>
+                      </td>
+                      <td className="py-sm">
+                        <select
+                          aria-label={`Meal time for ${item.name}`}
+                          value={item.mealWindow}
+                          onChange={(e) => updateMenuItemMealWindow(item.id, e.target.value as MealWindow)}
+                          className="min-h-10 max-w-full rounded-sm border border-control bg-surface px-sm font-body text-body-sm text-ink"
+                        >
+                          {MEAL_OPTIONS}
+                        </select>
+                      </td>
+                      <td className="px-md py-sm text-right sm:px-lg">
+                        <Switch
+                          checked={item.isAvailable}
+                          label={`${item.name} on menu`}
+                          onToggle={() => void toggleMenuItemAvailability(item.id)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          );
+        })}
       </main>
 
-      {/* Price Edit Confirm Dialog */}
-      {editingItem && (
-        <div
-          className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-md"
-          role="dialog"
-          aria-modal="true"
-        >
-          <form
-            onSubmit={handleConfirmPrice}
-            className="w-full max-w-sm bg-surface border border-hairline rounded-lg p-lg flex flex-col gap-md"
-          >
-            <h2 className="font-h2 text-h2 text-ink">
-              Change {editingItem.name} price
-            </h2>
-            <input
-              type="number"
-              min={1}
-              value={draftPrice}
-              onChange={(e) => setDraftPrice(e.target.value)}
-              className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-h2 text-h2 text-ink tabular-nums"
-            />
+      <Modal
+        open={editingItem !== null}
+        onClose={() => setEditingItem(null)}
+        labelledBy="price-title"
+        className="w-full max-w-sm rounded-lg p-lg"
+      >
+        {editingItem && (
+          <form onSubmit={handleConfirmPrice} className="flex flex-col gap-md">
+            <h2 id="price-title" className="font-h2 text-h2 text-ink">{editingItem.name}</h2>
+            <label className="flex flex-col gap-xs font-label text-label text-ink">
+              New price
+              <span className="field">
+                <span className="text-muted">₹</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  required
+                  autoFocus
+                  value={draftPrice}
+                  onChange={(e) => setDraftPrice(e.target.value)}
+                  className="tabular-nums"
+                />
+              </span>
+            </label>
             <p className="font-body text-body-sm text-muted">
-              Change {editingItem.name} from ₹{editingItem.priceInr} to ₹{draftPrice || editingItem.priceInr}? New orders use the new price; old orders keep theirs. This is logged.
+              Now ₹{editingItem.priceInr}. New orders use the new price; old orders keep theirs. This is logged.
             </p>
             <div className="flex justify-end gap-sm">
-              <button
-                type="button"
-                onClick={() => setEditingItem(null)}
-                className="min-h-tap px-md rounded-md border border-hairline font-label text-label"
-              >
-                Cancel
-              </button>
+              <button type="button" onClick={() => setEditingItem(null)} className="btn btn-secondary">Cancel</button>
               <button
                 type="submit"
-                className="min-h-tap px-md rounded-md bg-action text-surface font-label text-label"
+                disabled={!(Number(draftPrice) > 0) || Number(draftPrice) === editingItem.priceInr}
+                className="btn btn-primary"
               >
                 Save price
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {/* Add Item Dialog */}
-      {addOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-md"
-          role="dialog"
-          aria-modal="true"
-        >
-          <form
-            onSubmit={handleAddItem}
-            className="w-full max-w-sm bg-surface border border-hairline rounded-lg p-lg flex flex-col gap-md"
-          >
-            <h2 className="font-h2 text-h2 text-ink">Add menu item</h2>
-            {addError && (
-              <p className="text-danger font-body text-body-sm" role="alert">
-                {addError}
-              </p>
-            )}
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        labelledBy="add-dish-title"
+        className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-lg p-lg"
+      >
+        <form onSubmit={handleAddItem} className="flex flex-col gap-md">
+          <h2 id="add-dish-title" className="font-h2 text-h2 text-ink">Add dish</h2>
+          <label className="flex flex-col gap-xs font-label text-label text-ink">
+            Name
             <input
               type="text"
               required
-              placeholder="Dish name"
+              autoFocus
+              aria-invalid={addError !== ''}
               value={newName}
               onChange={(e) => {
                 setNewName(e.target.value);
                 setAddError('');
               }}
-              className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-input text-input"
+              className={`field ${addError ? 'shake border-danger' : ''}`}
             />
-            <input
-              type="number"
-              required
-              min={1}
-              placeholder="Price (₹)"
-              value={newPrice}
-              onChange={(e) => setNewPrice(e.target.value)}
-              className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-input text-input"
-            />
+            {addError && <span className="font-body text-caption text-danger" role="alert">{addError}</span>}
+          </label>
+          <label className="flex flex-col gap-xs font-label text-label text-ink">
+            Price
+            <span className="field">
+              <span className="text-muted">₹</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                value={newPrice}
+                onChange={(e) => setNewPrice(e.target.value)}
+                className="tabular-nums"
+              />
+            </span>
+          </label>
+          <label className="flex flex-col gap-xs font-label text-label text-ink">
+            Category
             <select
               value={newCategory}
               onChange={(e) => {
                 const category = e.target.value as MenuCategory;
                 setNewCategory(category);
-                setNewMealWindow(
-                  category === "Pune's Favourites" ? 'breakfast' : 'all_day'
-                );
+                setNewMealWindow(category === "Pune's Favourites" ? 'breakfast' : 'all_day');
               }}
-              className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-input text-input"
+              className="field"
             >
-              {MENU_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
+              {MENU_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <label className="flex flex-col gap-xs font-label text-label text-ink">
-              Meal time
-              <select
-                value={newMealWindow}
-                onChange={(e) => setNewMealWindow(e.target.value as MealWindow)}
-                className="min-h-tap rounded-md bg-surface-2 border border-hairline px-md font-input text-input"
-              >
-                <option value="breakfast">Breakfast (7:00–11:30)</option>
-                <option value="main_course">Main course (11:30–23:00)</option>
-                <option value="all_day">All day</option>
-              </select>
-            </label>
-            <div className="flex justify-end gap-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  setAddError('');
-                  setAddOpen(false);
-                }}
-                className="min-h-tap px-md rounded-md border border-hairline font-label text-label"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="min-h-tap px-md rounded-md bg-action text-surface font-label text-label"
-              >
-                Add item
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </label>
+          <label className="flex flex-col gap-xs font-label text-label text-ink">
+            Meal time
+            <select
+              value={newMealWindow}
+              onChange={(e) => setNewMealWindow(e.target.value as MealWindow)}
+              className="field"
+            >
+              {MEAL_OPTIONS}
+            </select>
+          </label>
+          <div className="flex justify-end gap-sm pt-sm">
+            <button type="button" onClick={() => setAddOpen(false)} className="btn btn-secondary">Cancel</button>
+            <button type="submit" className="btn btn-primary">Add dish</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

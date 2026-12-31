@@ -4,8 +4,8 @@ import { MENU_IMAGE_ATTRIBUTIONS } from '@/shared/menu-image-attributions';
 export default function ImageCreditsPage() {
   return (
     <main className="min-h-screen bg-surface-2 px-phone-gutter py-lg">
-      <div className="mx-auto max-w-2xl rounded-lg border border-hairline bg-surface p-lg">
-        <Link href="/" className="font-label text-label text-brand-strong underline">
+      <div className="card mx-auto max-w-2xl p-lg">
+        <Link href="/" className="link">
           Back to menu
         </Link>
         <h1 className="mt-md font-h1 text-h1 text-ink">Image credits</h1>
